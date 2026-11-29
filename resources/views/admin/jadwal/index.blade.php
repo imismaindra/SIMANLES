@@ -44,7 +44,7 @@
                 </div>
 
                 <button type="button" onclick="openModal('modal-tambah-jadwal')"
-                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white font-semibold text-xs shadow-xs transition-colors">
+                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                         <line x1="12" y1="5" x2="12" y2="19" />
                         <line x1="5" y1="12" x2="19" y2="12" />
@@ -279,8 +279,8 @@
                         <div class="mt-2.5">
                             @if(! $isFull)
                                 <button type="button" onclick="openAssignModalJadwal('{{ $guru->id }}', '{{ addslashes($guru->nama) }}', '{{ implode(',', $guru->jenjang_list) }}')"
-                                    class="w-full py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5">
-                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    class="w-full py-3 px-4 rounded-xl bg-blue-50 hover:bg-blue-100 active:bg-blue-200/70 text-blue-900 font-bold text-sm border border-blue-200/70 transition-colors flex items-center justify-center gap-2 cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                                         <line x1="12" y1="5" x2="12" y2="19" />
                                         <line x1="5" y1="12" x2="19" y2="12" />
                                     </svg>
