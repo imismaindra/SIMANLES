@@ -77,11 +77,29 @@ class JadwalController extends Controller
             $jadwalPerGuru = $allJadwal->unique('guru_id')->values();
         }
 
-        // Daftar Guru & Siswa untuk form tambah jadwal
-        $daftarGuru = Guru::where('is_active', true)
+        // Daftar Guru & Siswa untuk form tambah jadwal & alokasi siswa
+        $daftarGuru = Guru::with(['siswa' => fn ($q) => $q->where('status', 'aktif')])
+            ->where('is_active', true)
             ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
             ->orderBy('nama', 'asc')
             ->get();
+
+        if (! $isGuru) {
+            $jadwalPerGuru = $jadwalPerGuru->sortBy(function ($j): string {
+                $count = $j->guru ? $j->guru->siswa->count() : 0;
+
+                return sprintf('%d-%02d-%s', $count >= 6 ? 1 : 0, $count, strtolower($j->guru->nama ?? ''));
+            })->values();
+        }
+
+        $unassignedStudents = ! $isGuru
+            ? Siswa::where('cabang_id', $cabangId)
+                ->where('status', 'aktif')
+                ->whereNull('guru_id')
+                ->orderBy('jenjang', 'asc')
+                ->orderBy('nama', 'asc')
+                ->get()
+            : collect();
 
         $daftarSiswa = Siswa::where('cabang_id', $cabangId)
             ->where('status', 'aktif')
@@ -104,7 +122,8 @@ class JadwalController extends Controller
             'context',
             'isGuru',
             'loggedGuru',
-            'assignedStudents'
+            'assignedStudents',
+            'unassignedStudents'
         ));
     }
 

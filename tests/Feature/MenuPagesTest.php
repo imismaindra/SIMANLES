@@ -57,7 +57,7 @@ class MenuPagesTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Presensi Guru', false);
-        $response->assertSee('Kode Token Presensi:', false);
+        $response->assertSee('Layar QR Code', false);
         $response->assertSee('qr-code-wrapper', false);
         $response->assertSee('kiosk-qr-wrapper', false);
         $response->assertSee('<svg', false);

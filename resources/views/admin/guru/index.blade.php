@@ -11,10 +11,6 @@
             <div>
                 <div class="flex items-center gap-2.5 flex-wrap">
                     <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">Distribusi & Kapasitas Guru</h1>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-900 border border-blue-200/70">
-                        <span class="w-1.5 h-1.5 rounded-full bg-blue-700"></span>
-                        {{ $currentCabang['nama'] }}
-                    </span>
                     <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200">
                         Batas Ketat: Max 6 Siswa / Guru
                     </span>
@@ -22,10 +18,10 @@
             </div>
 
             <!-- Action Buttons: Import & Tambah Guru -->
-            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div class="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
                 <!-- Trigger Import Excel Guru -->
                 <button type="button" onclick="openModal('modal-import-guru')"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 text-emerald-800 font-semibold text-xs border border-emerald-200/80 transition-colors">
+                    class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 text-emerald-800 font-semibold text-xs border border-emerald-200/80 transition-colors">
                     <svg class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
                     </svg>
@@ -34,7 +30,7 @@
 
                 <!-- Trigger Tambah Guru Baru -->
                 <button type="button" onclick="openModal('modal-tambah-guru')"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white font-semibold text-xs shadow-xs transition-colors">
+                    class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white font-semibold text-xs shadow-xs transition-colors">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                         <line x1="12" y1="5" x2="12" y2="19" />
                         <line x1="5" y1="12" x2="19" y2="12" />
@@ -44,120 +40,32 @@
             </div>
         </div>
 
-        <!-- 4 Metric Capacity Strip -->
-        <div class="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <!-- Metric 1: Total Pengajar -->
-            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
-                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Guru Pengajar</p>
-                <div class="mt-1 flex items-baseline gap-1.5">
-                    <span class="text-2xl font-bold text-slate-900 num-tabular">{{ $totalGuru }}</span>
-                    <span class="text-xs text-slate-500">guru aktif</span>
+        <!-- Summary Strip: Total Pengajar -->
+        <div class="mt-4">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Guru Pengajar</p>
+                    <div class="mt-1 flex items-baseline gap-1.5">
+                        <span class="text-2xl font-bold text-slate-900 num-tabular">{{ $totalGuru }}</span>
+                        <span class="text-xs text-slate-500">guru aktif</span>
+                    </div>
                 </div>
-                <p class="mt-1 text-[11px] text-slate-400">Terdaftar di cabang ini</p>
-            </div>
-
-            <!-- Metric 2: Kapasitas Slot Terpakai -->
-            <div class="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200/60">
-                <div class="flex items-center justify-between">
-                    <p class="text-[11px] font-semibold text-blue-900 uppercase tracking-wider">Kapasitas Slot</p>
-                    <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-200 text-blue-950">{{ $persentaseKapasitas }}%</span>
-                </div>
-                <div class="mt-1 flex items-baseline gap-1.5">
-                    <span class="text-2xl font-bold text-blue-950 num-tabular">{{ $slotTerpakai }}</span>
-                    <span class="text-xs text-blue-600">/ {{ $kapasitasSlotTotal }} slot total</span>
-                </div>
-                <div class="mt-2 w-full bg-blue-200/60 h-1.5 rounded-full overflow-hidden">
-                    <div class="bg-blue-800 h-full rounded-full transition-all" style="width: {{ $persentaseKapasitas }}%"></div>
-                </div>
-            </div>
-
-            <!-- Metric 3: Guru Penuh (6/6) -->
-            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
-                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Guru Kuota Penuh (6/6)</p>
-                <div class="mt-1 flex items-baseline gap-1.5">
-                    <span class="text-2xl font-bold text-slate-900 num-tabular">{{ $guruPenuh }}</span>
-                    <span class="text-xs text-slate-500">dari {{ $totalGuru }} guru</span>
-                </div>
-                <p class="mt-1 text-[11px] text-emerald-700 font-semibold num-tabular">
-                    Sisa {{ $slotTersedia }} slot bimbingan tersedia
-                </p>
-            </div>
-
-            <!-- Metric 4: Siswa Tanpa Guru -->
-            <div class="p-3.5 rounded-xl {{ $unassignedStudents->isNotEmpty() ? 'bg-amber-50 border border-amber-200' : 'bg-slate-50 border border-slate-200/70' }}">
-                <div class="flex items-center justify-between">
-                    <p class="text-[11px] font-semibold {{ $unassignedStudents->isNotEmpty() ? 'text-amber-900' : 'text-slate-500' }} uppercase tracking-wider">Siswa Tanpa Guru</p>
-                    @if($unassignedStudents->isNotEmpty())
-                        <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-                    @endif
-                </div>
-                <div class="mt-1 flex items-baseline gap-1.5">
-                    <span class="text-2xl font-bold {{ $unassignedStudents->isNotEmpty() ? 'text-amber-950' : 'text-slate-900' }} num-tabular">{{ $unassignedStudents->count() }}</span>
-                    <span class="text-xs {{ $unassignedStudents->isNotEmpty() ? 'text-amber-800' : 'text-slate-500' }}">siswa antre</span>
-                </div>
-                <p class="mt-1 text-[11px] {{ $unassignedStudents->isNotEmpty() ? 'text-amber-800' : 'text-slate-400' }}">
-                    {{ $unassignedStudents->isNotEmpty() ? 'Siap dipasangkan otomatis' : 'Semua siswa teralokasi' }}
-                </p>
+                <p class="text-[11px] text-slate-400">Terdaftar di cabang ini</p>
             </div>
         </div>
     </div>
 
-    <!-- Antrean Siswa Belum Ada Guru (Jika Ada) -->
-    @if($unassignedStudents->isNotEmpty())
-        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-2xs">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-amber-200/70">
-                <div class="flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
-                    <h3 class="font-bold text-slate-900 text-sm">Antrean Siswa Belum Memiliki Guru Pembimbing ({{ $unassignedStudents->count() }})</h3>
-                </div>
-                <p class="text-xs text-amber-900">
-                    Pasangkan pembimbing guru secara manual di bawah:
-                </p>
-            </div>
-
-            <div class="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                @foreach($unassignedStudents as $uSiswa)
-                    <div class="p-3 rounded-xl bg-white border border-amber-200/80 shadow-2xs flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <p class="font-bold text-xs text-slate-900 truncate">{{ $uSiswa->nama }}</p>
-                            <p class="text-[11px] text-slate-500">
-                                <span class="font-semibold text-amber-900">{{ $uSiswa->jenjang }}</span> · Kelas {{ $uSiswa->kelas }}
-                            </p>
-                        </div>
-
-                        <!-- Manual Quick Assign Select -->
-                        <form method="POST" action="{{ route('web.guru.assign') }}" class="flex items-center gap-1 shrink-0">
-                            @csrf
-                            <input type="hidden" name="siswa_id" value="{{ $uSiswa->id }}">
-                            <select name="guru_id" required
-                                class="text-[11px] bg-slate-50 border border-slate-200 rounded-lg py-1 px-2 focus:ring-1 focus:ring-blue-600 max-w-[130px] truncate">
-                                <option value="">Pilih Guru...</option>
-                                @foreach($guruList as $g)
-                                    @php
-                                        $canTeach = $g->canTeachJenjang($uSiswa->jenjang);
-                                        $isFull = $g->siswa->count() >= 6;
-                                    @endphp
-                                    @if($canTeach && !$isFull)
-                                        <option value="{{ $g->id }}">{{ $g->nama }} ({{ $g->siswa->count() }}/6)</option>
-                                    @endif
-                                @endforeach
-                            </select>
-                            <button type="submit" class="px-2 py-1 rounded-lg bg-blue-900 text-white font-bold text-[11px] hover:bg-blue-800" title="Tugaskan Siswa">
-                                &check;
-                            </button>
-                        </form>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-    @endif
-
-    <!-- Teacher Capacity Grid -->
+    <!-- Teacher Account Grid -->
     <div class="space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-                <h2 class="font-bold text-base text-slate-900">Daftar Guru & Siswa Bimbingan</h2>
-                <span class="text-xs text-slate-500" id="guru-counter-text">Menampilkan {{ $guruList->count() }} pengajar</span>
+            <!-- Filter Kualifikasi -->
+            <div class="flex items-center gap-1.5 overflow-x-auto flex-nowrap pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                @foreach(['' => 'Semua', 'TK' => 'TK', 'SD' => 'SD', 'SMP' => 'SMP', 'SMA_SMK' => 'SMA / SMK'] as $val => $label)
+                    <button type="button" onclick="setKualifikasiFilter('{{ $val }}', this)"
+                        class="kualifikasi-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer {{ $val === '' ? 'bg-blue-900 text-white shadow-2xs' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100' }}">
+                        {{ $label }}
+                    </button>
+                @endforeach
             </div>
 
             <!-- Search Input Nama Guru -->
@@ -186,109 +94,74 @@
                     $isFull = $assignedCount >= 6;
                     $percent = round(($assignedCount / 6) * 100);
                 @endphp
-                <div data-guru-name="{{ strtolower($guru->nama) }}" class="guru-card-item bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-4">
-                    <!-- Top: Avatar & Info -->
-                    <div>
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="flex items-center gap-3">
-                                @if($guru->foto_url)
-                                    <div class="relative overflow-hidden w-10 h-10 rounded-xl shrink-0 border border-slate-200 shadow-xs bg-slate-200 dark:bg-slate-800">
-                                        <div class="skeleton-shimmer absolute inset-0"></div>
-                                        <img src="{{ $guru->foto_url }}" alt="{{ $guru->nama }}" loading="lazy" decoding="async" class="w-full h-full object-cover relative z-10 opacity-0 transition-opacity duration-300" onload="this.classList.remove('opacity-0'); this.previousElementSibling?.remove();" onerror="this.parentElement.style.display='none'; this.parentElement.nextElementSibling?.classList.remove('hidden');">
-                                    </div>
-                                    <div class="hidden w-10 h-10 rounded-xl bg-blue-100 text-blue-900 font-bold text-sm flex items-center justify-center shrink-0">
-                                        {{ strtoupper(substr($guru->nama, 0, 2)) }}
-                                    </div>
-                                @else
-                                    <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-900 font-bold text-sm flex items-center justify-center shrink-0">
-                                        {{ strtoupper(substr($guru->nama, 0, 2)) }}
-                                    </div>
-                                @endif
-                                <div class="min-w-0">
-                                    <h3 class="font-bold text-slate-900 text-sm truncate">{{ $guru->nama }}</h3>
-                                    <p class="text-[11px] text-slate-400 font-mono">{{ $guru->no_pegawai ?: 'NIP-3100' }}</p>
+                <div data-guru-name="{{ strtolower($guru->nama) }}" data-guru-kualifikasi="{{ implode(',', $guru->jenjang_list) }}" class="guru-card-item bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3.5 hover:border-blue-200 transition-colors">
+                    <!-- Top: Avatar, Name & Actions -->
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            @if($guru->foto_url)
+                                <div class="relative overflow-hidden w-11 h-11 rounded-xl shrink-0 border border-slate-200 shadow-xs bg-slate-200 dark:bg-slate-800">
+                                    <div class="skeleton-shimmer absolute inset-0"></div>
+                                    <img src="{{ $guru->foto_url }}" alt="{{ $guru->nama }}" loading="lazy" decoding="async" class="w-full h-full object-cover relative z-10 opacity-0 transition-opacity duration-300" onload="this.classList.remove('opacity-0'); this.previousElementSibling?.remove();" onerror="this.parentElement.style.display='none'; this.parentElement.nextElementSibling?.classList.remove('hidden');">
                                 </div>
-                            </div>
-
-                            <!-- Actions & Status Badges (Full = Hijau, Belum Full = Orange) -->
-                            <div class="flex items-center gap-1 shrink-0">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold {{ $isFull ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200' }}">
-                                    {{ $isFull ? '6/6 PENUH' : 'Tersisa ' . (6 - $assignedCount) . ' Slot' }}
-                                </span>
-                                <!-- Edit Guru -->
-                                <button type="button" onclick='openEditGuru(@json($guru))'
-                                    class="p-1 text-slate-400 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors" title="Edit Profil & Kualifikasi Guru">
-                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                    </svg>
-                                </button>
-                                <!-- Hapus / Nonaktifkan Guru -->
-                                <button type="button" onclick="confirmDeleteGuru('{{ $guru->id }}', '{{ addslashes($guru->nama) }}')"
-                                    class="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors" title="Hapus Guru">
-                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                    </svg>
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Kualifikasi Jenjang Badges -->
-                        <div class="mt-3 flex items-center gap-1.5 flex-wrap">
-                            <span class="text-[10px] font-semibold text-slate-400 uppercase">Kualifikasi:</span>
-                            @foreach($guru->jenjang_list as $jj)
-                                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold border border-slate-200/60">
-                                    {{ $jj }}
-                                </span>
-                            @endforeach
-                        </div>
-
-                        <!-- Kuota Progress Bar (Full = Hijau, Belum Full = Orange) -->
-                        <div class="mt-3.5 space-y-1">
-                            <div class="flex justify-between text-xs">
-                                <span class="text-slate-500 font-medium">Beban Bimbingan:</span>
-                                <span class="font-bold {{ $isFull ? 'text-emerald-700' : 'text-amber-800' }} num-tabular">{{ $assignedCount }} / 6 Siswa</span>
-                            </div>
-                            <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                                <div class="h-full rounded-full transition-all {{ $isFull ? 'bg-emerald-500' : 'bg-amber-500' }}"
-                                    style="width: {{ $percent }}%"></div>
-                            </div>
-                        </div>
-
-                        <!-- Tombol Detail Siswa Bimbingan -->
-                        <div class="mt-3.5 pt-3 border-t border-slate-100">
-                            <button type="button" onclick="openDetailSiswaGuru('{{ $guru->id }}')"
-                                class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 hover:bg-blue-50/80 border border-slate-200/80 hover:border-blue-200 text-xs font-semibold text-slate-700 hover:text-blue-900 transition-all group">
-                                <div class="flex items-center gap-2 min-w-0">
-                                    <span class="w-6 h-6 rounded-lg bg-blue-100 text-blue-900 flex items-center justify-center shrink-0">
-                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                                        </svg>
-                                    </span>
-                                    <span class="truncate">Siswa Bimbingan ({{ $assignedCount }})</span>
+                                <div class="hidden w-11 h-11 rounded-xl bg-blue-100 text-blue-900 font-bold text-sm flex items-center justify-center shrink-0">
+                                    {{ strtoupper(substr($guru->nama, 0, 2)) }}
                                 </div>
-                                <span class="text-[11px] font-bold text-blue-700 group-hover:text-blue-800 flex items-center gap-1 shrink-0">
-                                    Lihat Detail &rarr;
+                            @else
+                                <div class="w-11 h-11 rounded-xl bg-blue-100 text-blue-900 font-bold text-sm flex items-center justify-center shrink-0">
+                                    {{ strtoupper(substr($guru->nama, 0, 2)) }}
+                                </div>
+                            @endif
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-slate-900 text-sm truncate">{{ $guru->nama }}</h3>
+                                <span class="inline-block mt-0.5 text-[10.5px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono font-semibold">
+                                    {{ $guru->no_pegawai ?: 'NIP-3100' }}
                                 </span>
+                            </div>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick='openEditGuru(@json($guru))'
+                                class="p-1.5 text-slate-500 hover:text-blue-800 bg-slate-50 hover:bg-blue-50 border border-slate-200/80 rounded-lg transition-colors" title="Edit Profil & Kualifikasi Guru">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                            </button>
+                            <button type="button" onclick="confirmDeleteGuru('{{ $guru->id }}', '{{ addslashes($guru->nama) }}')"
+                                class="p-1.5 text-slate-500 hover:text-rose-600 bg-slate-50 hover:bg-rose-50 border border-slate-200/80 rounded-lg transition-colors" title="Hapus Guru">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
                             </button>
                         </div>
                     </div>
 
-                    <!-- Bottom Quick Action -->
-                    <div class="pt-3 border-t border-slate-100">
-                        @if(!$isFull)
-                            <button type="button" onclick="openAssignModal('{{ $guru->id }}', '{{ $guru->nama }}', '{{ implode(',', $guru->jenjang_list) }}')"
-                                class="w-full py-1.5 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5">
-                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <line x1="12" y1="5" x2="12" y2="19" />
-                                    <line x1="5" y1="12" x2="19" y2="12" />
-                                </svg>
-                                <span>Tambah Siswa Bimbingan</span>
-                            </button>
-                        @else
-                            <div class="text-center py-1.5 text-xs text-emerald-800 font-semibold bg-emerald-50/80 border border-emerald-200/80 rounded-xl">
-                                &check; Kapasitas Penuh (Maksimal 6)
-                            </div>
-                        @endif
+                    <!-- Account & Contact Details -->
+                    <div class="pt-3 border-t border-slate-100 space-y-2 text-xs">
+                        <div class="flex items-center gap-2 text-slate-600 min-w-0">
+                            <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                            </svg>
+                            <span class="truncate">{{ $guru->email ?: '-' }}</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-slate-600">
+                            <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                            </svg>
+                            <span class="font-mono text-[11.5px]">{{ $guru->no_telp ?: '-' }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Kualifikasi Jenjang Badges -->
+                    <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider">Kualifikasi</span>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            @foreach($guru->jenjang_list as $jj)
+                                <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-900 text-[10.5px] font-bold border border-blue-200/70">
+                                    {{ $jj === 'SMA_SMK' ? 'SMA / SMK' : $jj }}
+                                </span>
+                            @endforeach
+                        </div>
                     </div>
                 </div>
             @empty
@@ -299,46 +172,6 @@
         </div>
     </div>
 
-</div>
-
-<!-- Modal: Assign Siswa ke Guru Tertentu -->
-<div id="modal-assign-guru" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden flex items-center justify-center p-3 sm:p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl p-5 space-y-4">
-        <div>
-            <h3 class="font-bold text-slate-900 text-base" id="modal-assign-title">Tugaskan Siswa ke Guru</h3>
-            <p class="text-xs text-slate-500 mt-0.5" id="modal-assign-subtitle">Pilih siswa yang kompatibel</p>
-        </div>
-
-        <form method="POST" action="{{ route('web.guru.assign') }}" class="space-y-4">
-            @csrf
-            <input type="hidden" name="guru_id" id="assign-guru-id">
-
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Siswa Tanpa Guru *</label>
-                <select name="siswa_id" id="assign-siswa-select" required
-                    class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
-                    <option value="">-- Pilih Siswa --</option>
-                    @foreach($unassignedStudents as $uS)
-                        <option value="{{ $uS->id }}" data-jenjang="{{ $uS->jenjang }}">
-                            {{ $uS->nama }} ({{ $uS->jenjang }} - Kelas {{ $uS->kelas }})
-                        </option>
-                    @endforeach
-                </select>
-                <p class="text-[11px] text-slate-400 mt-1">Hanya siswa dengan jenjang yang cocok dengan guru ini yang dapat ditugaskan.</p>
-            </div>
-
-            <div class="flex items-center justify-end gap-2.5 pt-2">
-                <button type="button" onclick="closeModal('modal-assign-guru')"
-                    class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 text-xs font-semibold">
-                    Batal
-                </button>
-                <button type="submit"
-                    class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-xs">
-                    Tugaskan Siswa
-                </button>
-            </div>
-        </form>
-    </div>
 </div>
 
 <!-- Modal 2: Tambah Guru Baru -->
@@ -759,6 +592,20 @@
         openModal('modal-assign-guru');
     }
 
+    let selectedKualifikasi = '';
+
+    function setKualifikasiFilter(kualifikasi, btnEl) {
+        selectedKualifikasi = kualifikasi;
+        document.querySelectorAll('.kualifikasi-filter-btn').forEach(function(btn) {
+            if (btn === btnEl) {
+                btn.className = 'kualifikasi-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer bg-blue-900 text-white shadow-2xs';
+            } else {
+                btn.className = 'kualifikasi-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer bg-white border border-slate-200 text-slate-700 hover:bg-slate-100';
+            }
+        });
+        filterGuruCards();
+    }
+
     function filterGuruCards() {
         const query = (document.getElementById('search-guru-input').value || '').toLowerCase().trim();
         const cards = document.querySelectorAll('.guru-card-item');
@@ -775,7 +622,11 @@
 
         cards.forEach(function(card) {
             const name = (card.getAttribute('data-guru-name') || '').toLowerCase();
-            if (name.includes(query)) {
+            const kualifikasiList = (card.getAttribute('data-guru-kualifikasi') || '').split(',').map(s => s.trim()).filter(Boolean);
+            const matchName = !query || name.includes(query);
+            const matchKualifikasi = !selectedKualifikasi || kualifikasiList.includes(selectedKualifikasi);
+
+            if (matchName && matchKualifikasi) {
                 card.style.display = '';
                 visibleCount++;
             } else {
@@ -786,11 +637,6 @@
         const noResult = document.getElementById('no-guru-found');
         if (noResult) {
             noResult.classList.toggle('hidden', visibleCount > 0);
-        }
-
-        const counter = document.getElementById('guru-counter-text');
-        if (counter) {
-            counter.textContent = 'Menampilkan ' + visibleCount + ' pengajar' + (query ? ' (difilter)' : '');
         }
     }
 

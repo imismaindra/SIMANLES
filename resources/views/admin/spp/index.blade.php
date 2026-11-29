@@ -11,10 +11,6 @@
             <div>
                 <div class="flex items-center gap-2.5 flex-wrap">
                     <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">Tagihan & SPP Siswa</h1>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-900 border border-blue-200/70">
-                        <span class="w-1.5 h-1.5 rounded-full bg-blue-700"></span>
-                        {{ $currentCabang['nama'] }}
-                    </span>
                     <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700">
                         Periode: {{ $namaBulanList[$selectedBulan] ?? $selectedBulan }} {{ $selectedTahun }}
                     </span>

@@ -47,10 +47,6 @@
             <div>
                 <div class="flex items-center gap-2.5 flex-wrap">
                     <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">Presensi Guru & Layar QR Code</h1>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-900 border border-blue-200/70">
-                        <span class="w-1.5 h-1.5 rounded-full bg-blue-700"></span>
-                        {{ $currentCabang['nama'] }}
-                    </span>
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
                         Smart QR Aktif
@@ -58,22 +54,14 @@
                 </div>
             </div>
 
-            <!-- Action Controls (Kiosk Mode & Scanner Link) -->
-            <div class="flex flex-wrap items-center gap-2.5">
-                <a href="{{ route('presensi.scanner', ['cabang_id' => $currentCabang['id']]) }}" target="_blank"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs border border-slate-200/80 transition-colors shadow-2xs">
-                    <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                    </svg>
-                    <span>Layar Scanner HP Guru</span>
-                </a>
-
+            <!-- Action Controls (Kiosk Mode) -->
+            <div class="w-full lg:w-auto shrink-0">
                 <button type="button" onclick="openKioskMode()"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white font-semibold text-xs shadow-xs transition-colors">
+                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer">
                     <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
                     </svg>
-                    <span>Layar Penuh Kiosk Piket</span>
+                    <span>Layar Penuh QR</span>
                 </button>
             </div>
         </div>
@@ -137,188 +125,60 @@
         </div>
     </div>
 
-    <!-- Main Live QR & Admin Manual Form Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-        <!-- Column 1: Live Dynamic QR Display (7 cols) -->
-        <div class="lg:col-span-7 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs flex flex-col justify-between space-y-6">
-            <div>
-                <div class="flex items-center justify-between pb-3 border-b border-slate-200/70">
-                    <div class="flex items-center gap-2">
-                        <span class="p-1.5 bg-blue-100 text-blue-900 rounded-lg">
-                            <svg class="w-5 h-5 text-blue-900" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M3 7V5a2 2 0 0 1 2-2h2" />
-                                <path d="M17 3h2a2 2 0 0 1 2 2v2" />
-                                <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
-                                <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
-                                <rect x="7" y="7" width="3" height="3" rx="0.5" />
-                                <rect x="14" y="7" width="3" height="3" rx="0.5" />
-                                <rect x="7" y="14" width="3" height="3" rx="0.5" />
-                                <path d="M14 14h.01" />
-                                <path d="M17 14v3" />
-                                <path d="M14 17h3" />
-                            </svg>
-                        </span>
-                        <div>
-                            <h2 class="font-bold text-slate-900 text-base">Layar QR Code Presensi Dinamis</h2>
-                            <p class="text-xs text-slate-500">Tayangkan layar ini di meja piket / tablet resepsionis cabang</p>
-                        </div>
-                    </div>
-
-                    <!-- Mode Selector Badge -->
-                    <span id="label-sesi-badge" class="px-2.5 py-1 rounded-full text-xs font-bold uppercase transition-colors bg-emerald-100 text-emerald-900">
-                        Mode: <span id="text-sesi-tipe">{{ strtoupper($activeQr->tipe ?? 'auto') }}</span>
+    <!-- Live Dynamic QR Display -->
+    <div class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs flex flex-col justify-between space-y-6">
+        <div>
+            <div class="flex items-center justify-between pb-3 border-b border-slate-200/70">
+                <div class="flex items-center gap-2.5">
+                    <span class="p-1.5 bg-blue-100 text-blue-900 rounded-lg">
+                        <svg class="w-5 h-5 text-blue-900" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+                            <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+                            <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+                            <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+                            <rect x="7" y="7" width="3" height="3" rx="0.5" />
+                            <rect x="14" y="7" width="3" height="3" rx="0.5" />
+                            <rect x="7" y="14" width="3" height="3" rx="0.5" />
+                            <path d="M14 14h.01" />
+                            <path d="M17 14v3" />
+                            <path d="M14 17h3" />
+                        </svg>
                     </span>
-                </div>
-
-                <!-- Big QR Visual Box -->
-                <div class="my-6 flex flex-col items-center justify-center p-6 bg-slate-950 text-white rounded-2xl border-4 border-slate-800 relative overflow-hidden text-center shadow-xl">
-                    <div class="absolute -top-12 -right-12 w-32 h-32 bg-blue-600/20 rounded-full blur-2xl"></div>
-                    <div class="absolute -bottom-12 -left-12 w-32 h-32 bg-emerald-500/20 rounded-full blur-2xl"></div>
-
-                    <!-- Real SVG QR Code Container -->
-                    <div id="qr-code-wrapper" style="width: 100%; max-width: 256px;" class="p-4 bg-white rounded-2xl shadow-2xl flex flex-col items-center justify-center transition-all duration-300">
-                        {!! $qrSvg !!}
-                    </div>
-
-                    <!-- Token Code Box -->
-                    <div class="mt-4 flex flex-col items-center">
-                        <span class="text-xs text-slate-400 font-medium uppercase tracking-wider">Kode Token Presensi:</span>
-                        <div class="mt-1 flex items-center gap-2">
-                            <span id="display-qr-token" class="font-mono text-2xl sm:text-3xl font-black tracking-widest text-emerald-400 bg-slate-900/90 px-4 py-1 rounded-xl border border-slate-700/80">
-                                {{ $activeQr->token ?? 'SIROJU-8492' }}
-                            </span>
-                            <button type="button" onclick="copyActiveToken()" title="Salin kode"
-                                class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Countdown Indicator -->
-                    <div class="mt-3 flex items-center gap-2 text-xs text-slate-300">
-                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-                        <span>Kedaluwarsa otomatis dalam: <strong id="qr-countdown" class="text-amber-300 num-tabular font-mono text-sm">60 detik</strong></span>
+                    <div>
+                        <h2 class="font-bold text-slate-900 text-base">Layar QR Code</h2>
+                        <p class="text-xs text-slate-500">Tayangkan layar ini di meja piket / tablet resepsionis cabang</p>
                     </div>
                 </div>
             </div>
 
-            <!-- Controls: Regenerate & Switch Mode -->
-            <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" onclick="refreshQrToken('auto')" id="btn-sesi-auto"
-                        class="px-3 py-1.5 rounded-xl font-bold text-xs transition-colors {{ ($activeQr->tipe ?? 'auto') === 'auto' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 hover:bg-slate-200 text-slate-700' }}">
-                        Otomatis (Smart)
-                    </button>
-                    <button type="button" onclick="refreshQrToken('datang')" id="btn-sesi-datang"
-                        class="px-3 py-1.5 rounded-xl font-bold text-xs transition-colors {{ ($activeQr->tipe ?? 'auto') === 'datang' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 hover:bg-slate-200 text-slate-700' }}">
-                        Datang Saja
-                    </button>
-                    <button type="button" onclick="refreshQrToken('pulang')" id="btn-sesi-pulang"
-                        class="px-3 py-1.5 rounded-xl font-bold text-xs transition-colors {{ ($activeQr->tipe ?? 'auto') === 'pulang' ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-100 hover:bg-slate-200 text-slate-700' }}">
-                        Pulang Saja
-                    </button>
+            <!-- Big QR Visual Box -->
+            <div class="my-6 flex flex-col items-center justify-center p-6 bg-slate-950 text-white rounded-2xl border-4 border-slate-800 relative overflow-hidden text-center shadow-xl">
+                <div class="absolute -top-12 -right-12 w-32 h-32 bg-blue-600/20 rounded-full blur-2xl"></div>
+                <div class="absolute -bottom-12 -left-12 w-32 h-32 bg-emerald-500/20 rounded-full blur-2xl"></div>
+
+                <!-- Real SVG QR Code Container -->
+                <div id="qr-code-wrapper" style="width: 100%; max-width: 256px;" class="p-4 bg-white rounded-2xl shadow-2xl flex flex-col items-center justify-center transition-all duration-300">
+                    {!! $qrSvg !!}
                 </div>
 
-                <div class="flex items-center gap-2">
-                    <button type="button" onclick="refreshQrToken()" id="btn-manual-refresh"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold text-xs shadow-xs transition-colors">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                        </svg>
-                        <span>Perbarui Token</span>
-                    </button>
+                <!-- Countdown Indicator -->
+                <div class="mt-4 flex items-center gap-2 text-xs text-slate-300">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                    <span>Kedaluwarsa otomatis dalam: <strong id="qr-countdown" class="text-amber-300 num-tabular font-mono text-sm">60 detik</strong></span>
                 </div>
             </div>
         </div>
 
-        <!-- Column 2: Admin Manual Attendance Entry (5 cols) -->
-        <div class="lg:col-span-5 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs flex flex-col justify-between space-y-4">
-            <div>
-                <div class="pb-3 border-b border-slate-200/70 flex items-center justify-between">
-                    <div>
-                        <h2 class="font-bold text-slate-900 text-base">Catat Presensi Manual Admin</h2>
-                        <p class="text-xs text-slate-500">Input kehadiran jika guru lupa scan HP, izin, atau sakit</p>
-                    </div>
-                    <span class="p-1.5 bg-slate-100 text-slate-700 rounded-lg">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                    </span>
-                </div>
-
-                <form method="POST" action="{{ route('web.presensi.manual') }}" class="mt-4 space-y-3.5">
-                    @csrf
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Guru Pengajar *</label>
-                        <select name="guru_id" id="manual-guru-select" required
-                            class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
-                            <option value="">-- Pilih Guru Pengajar --</option>
-                            @foreach($guruCabang as $g)
-                                <option value="{{ $g->id }}" {{ old('guru_id') == $g->id ? 'selected' : '' }}>
-                                    {{ $g->nama }} ({{ $g->no_pegawai ?: 'NIP Guru' }})
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal *</label>
-                            <input type="date" name="tanggal" required value="{{ old('tanggal', $today) }}"
-                                class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Status Kehadiran *</label>
-                            <select name="status" id="manual-status-select" required onchange="toggleManualTimeFields(this.value)"
-                                class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
-                                <option value="hadir" {{ old('status', 'hadir') == 'hadir' ? 'selected' : '' }}>Hadir (Mengajar)</option>
-                                <option value="izin" {{ old('status') == 'izin' ? 'selected' : '' }}>Izin Resmi</option>
-                                <option value="sakit" {{ old('status') == 'sakit' ? 'selected' : '' }}>Sakit</option>
-                                <option value="alpa" {{ old('status') == 'alpa' ? 'selected' : '' }}>Tanpa Keterangan (Alpa)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div id="manual-time-row" class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Jam Datang</label>
-                            <input type="time" name="jam_datang" value="{{ old('jam_datang', \Illuminate\Support\Carbon::now()->format('H:i')) }}"
-                                class="w-full px-3 py-2 text-xs font-mono rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Jam Pulang (Opsional)</label>
-                            <input type="time" name="jam_pulang" value="{{ old('jam_pulang') }}"
-                                class="w-full px-3 py-2 text-xs font-mono rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan / Catatan</label>
-                        <input type="text" name="keterangan" value="{{ old('keterangan') }}"
-                            placeholder="Contoh: Menggantikan sesi kelas 6 SD atau Surat izin dokter"
-                            class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
-                    </div>
-
-                    <button type="submit"
-                        class="w-full py-2.5 px-4 rounded-xl bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                        </svg>
-                        <span>Simpan Presensi Manual</span>
-                    </button>
-                </form>
-            </div>
-
-            <!-- Notes on Anti-Fraud -->
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 space-y-1">
-                <p class="font-bold text-slate-700">Petunjuk Presensi:</p>
-                <p>1. <strong>Mode Otomatis (Smart)</strong>: Guru cukup scan QR, sistem otomatis mencatat Datang pada scan pertama, dan mencatat Pulang pada scan berikutnya.</p>
-                <p>2. Guru yang tidak membawa HP dapat dicatat secara manual melalui formulir di atas.</p>
-            </div>
+        <!-- Controls: Regenerate QR -->
+        <div class="pt-3 border-t border-slate-200">
+            <button type="button" onclick="refreshQrToken('auto')" id="btn-manual-refresh"
+                class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span>Perbarui QR</span>
+            </button>
         </div>
     </div>
 
@@ -330,7 +190,7 @@
                 <button type="button" onclick="switchViewTab('today')" id="tab-today-btn"
                     class="px-3.5 py-1.5 rounded-xl font-bold text-xs bg-white text-blue-900 shadow-2xs border border-slate-200/80 transition-all flex items-center gap-1.5">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>Log Hari Ini ({{ \Illuminate\Support\Carbon::parse($today)->translatedFormat('d M Y') }})</span>
+                    <span>Log Hari Ini</span>
                 </button>
                 <button type="button" onclick="switchViewTab('history')" id="tab-history-btn"
                     class="px-3.5 py-1.5 rounded-xl font-bold text-xs text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1.5">
@@ -451,17 +311,17 @@
         <!-- VIEW TAB 2: Attendance History & Date Filter -->
         <div id="view-history-panel" class="hidden">
             <!-- Filter Bar -->
-            <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                <form method="GET" action="{{ route('presensi.index') }}" class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="p-4 bg-slate-50 border-b border-slate-200 space-y-3">
+                <form method="GET" action="{{ route('presensi.index') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end text-xs">
                     <input type="hidden" name="cabang_id" value="{{ $currentCabang['id'] }}">
-                    <div class="flex items-center gap-1.5">
-                        <span class="font-semibold text-slate-600">Tanggal:</span>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal</label>
                         <input type="date" name="tanggal" value="{{ request('tanggal') }}"
-                            class="px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-300">
+                            class="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-600">
                     </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="font-semibold text-slate-600">Guru:</span>
-                        <select name="guru_id" class="px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-300">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Guru</label>
+                        <select name="guru_id" class="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-600">
                             <option value="">Semua Guru</option>
                             @foreach($guruCabang as $g)
                                 <option value="{{ $g->id }}" {{ request('guru_id') == $g->id ? 'selected' : '' }}>
@@ -470,17 +330,19 @@
                             @endforeach
                         </select>
                     </div>
-                    <button type="submit" class="px-3 py-1.5 bg-slate-900 text-white font-bold rounded-lg hover:bg-slate-800 transition-colors">
-                        Filter Riwayat
-                    </button>
-                    @if(request()->hasAny(['tanggal', 'guru_id']))
-                        <a href="{{ route('presensi.index', ['cabang_id' => $currentCabang['id']]) }}" class="text-xs text-blue-700 hover:underline">
-                            Reset Filter
-                        </a>
-                    @endif
+                    <div class="flex items-center gap-2">
+                        <button type="submit" class="w-full sm:w-auto flex-1 px-4 py-2 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 transition-colors cursor-pointer">
+                            Filter Riwayat
+                        </button>
+                        @if(request()->hasAny(['tanggal', 'guru_id']))
+                            <a href="{{ route('presensi.index', ['cabang_id' => $currentCabang['id']]) }}" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 shrink-0">
+                                Reset
+                            </a>
+                        @endif
+                    </div>
                 </form>
 
-                <span class="text-xs text-slate-500 font-medium">Menampilkan {{ $riwayatAbsensi->count() }} catatan riwayat</span>
+                <div class="text-xs text-slate-500 font-medium">Menampilkan {{ $riwayatAbsensi->count() }} catatan riwayat</div>
             </div>
 
             <div class="overflow-x-auto">
@@ -627,18 +489,10 @@
             </div>
         </div>
 
-        <!-- Big Token Display -->
-        <div class="mt-4 sm:mt-6 flex flex-col items-center max-w-full">
-            <span class="text-xs text-slate-400 font-bold uppercase tracking-widest">KODE TOKEN PRESENSI:</span>
-            <div id="kiosk-token-display" class="mt-1 font-mono text-2xl sm:text-4xl font-black text-emerald-400 bg-slate-900 px-4 sm:px-6 py-1.5 rounded-2xl border border-slate-700 tracking-widest shadow-inner">
-                {{ $activeQr->token ?? 'SIROJU-8492' }}
-            </div>
-        </div>
-
         <!-- Animated Progress / Countdown Indicator -->
-        <div class="mt-4 flex items-center gap-2 text-xs sm:text-sm text-slate-300 text-center">
+        <div class="mt-6 flex items-center gap-2 text-xs sm:text-sm text-slate-300 text-center">
             <span class="w-3 h-3 rounded-full bg-amber-400 animate-ping shrink-0"></span>
-            <span>Kode berubah otomatis dalam: <strong id="kiosk-countdown" class="text-amber-300 font-mono text-base font-bold">60 detik</strong></span>
+            <span>QR berubah otomatis dalam: <strong id="kiosk-countdown" class="text-amber-300 font-mono text-base font-bold">60 detik</strong></span>
         </div>
     </div>
 
@@ -646,20 +500,8 @@
     <div class="flex flex-col gap-3 border-t border-slate-800 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 sm:pt-5">
         <div class="flex flex-wrap items-center gap-2 sm:gap-3">
             <button type="button" onclick="refreshQrToken('auto')"
-                class="flex-1 sm:flex-none px-3 sm:px-5 py-2.5 rounded-xl font-bold text-xs transition-colors bg-emerald-600 hover:bg-emerald-500 text-white shadow-md">
-                Mode Otomatis (Smart)
-            </button>
-            <button type="button" onclick="refreshQrToken('datang')"
-                class="flex-1 sm:flex-none px-3 sm:px-5 py-2.5 rounded-xl font-bold text-xs transition-colors bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shadow-md">
-                Datang Saja
-            </button>
-            <button type="button" onclick="refreshQrToken('pulang')"
-                class="flex-1 sm:flex-none px-3 sm:px-5 py-2.5 rounded-xl font-bold text-xs transition-colors bg-blue-600 hover:bg-blue-500 text-white shadow-md">
-                Pulang Saja
-            </button>
-            <button type="button" onclick="refreshQrToken()"
-                class="flex-1 sm:flex-none px-3 sm:px-4 py-2.5 rounded-xl font-bold text-xs transition-colors bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
-                Perbarui Token Sekarang
+                class="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs transition-colors bg-emerald-600 hover:bg-emerald-500 text-white shadow-md">
+                Perbarui QR Sekarang
             </button>
         </div>
 
@@ -719,7 +561,7 @@
         try {
             const payload = {
                 cabang_id: '{{ $currentCabang['id'] }}',
-                tipe: currentTipe,
+                tipe: 'auto',
                 duration: 60
             };
 

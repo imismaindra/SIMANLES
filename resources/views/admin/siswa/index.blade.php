@@ -9,13 +9,7 @@
     <div class="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-2xs">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200/70">
             <div>
-                <div class="flex items-center gap-2.5 flex-wrap">
-                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">Data & Pendaftaran Siswa</h1>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-900 border border-blue-200/70">
-                        <span class="w-1.5 h-1.5 rounded-full bg-blue-700"></span>
-                        {{ $currentCabang['nama'] }}
-                    </span>
-                </div>
+                <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">Data & Pendaftaran Siswa</h1>
             </div>
 
             <!-- Header Action Buttons -->
@@ -72,28 +66,18 @@
                     <span class="text-2xl font-bold text-blue-950 num-tabular">{{ $totalAktif }}</span>
                     <span class="text-xs text-blue-700">belajar aktif</span>
                 </div>
-                <div class="mt-1 text-[10px] text-blue-800 font-medium truncate num-tabular">
-                    TK: {{ $countTk }} · SD: {{ $countSd }} · SMP: {{ $countSmp }} · SMA: {{ $countSma }}
-                </div>
             </div>
 
             <!-- Stat 3: Belum Ada Guru -->
             <div class="p-3.5 rounded-xl {{ $totalBelumAdaGuru > 0 ? 'bg-amber-50/70 border border-amber-200' : 'bg-slate-50 border border-slate-200/70' }}">
                 <div class="flex items-center justify-between">
                     <p class="text-[11px] font-semibold {{ $totalBelumAdaGuru > 0 ? 'text-amber-900' : 'text-slate-500' }} uppercase tracking-wider">Belum Ada Guru</p>
-                    @if($totalBelumAdaGuru > 0)
-                        <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-200 text-amber-950">Antre</span>
-                    @endif
                 </div>
                 <div class="mt-1 flex items-baseline gap-1.5">
                     <span class="text-2xl font-bold {{ $totalBelumAdaGuru > 0 ? 'text-amber-950' : 'text-slate-900' }} num-tabular">{{ $totalBelumAdaGuru }}</span>
                     <span class="text-xs {{ $totalBelumAdaGuru > 0 ? 'text-amber-800' : 'text-slate-500' }}">siswa</span>
                 </div>
-                @if($totalBelumAdaGuru > 0)
-                    <a href="{{ route('guru.index', ['cabang_id' => $currentCabang['id']]) }}" class="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 hover:underline">
-                        <span>Kelola Alokasi Guru</span> &rarr;
-                    </a>
-                @else
+                @if($totalBelumAdaGuru === 0)
                     <p class="mt-1 text-[11px] text-emerald-700 font-medium">Semua siswa teralokasi</p>
                 @endif
             </div>
@@ -207,24 +191,9 @@
                             </td>
                             <td class="py-3 px-4">
                                 @if($s->guru)
-                                    <div class="flex items-center gap-2">
-                                        @if($s->guru->foto_url)
-                                            <div class="relative overflow-hidden w-6 h-6 rounded-full shrink-0 border border-slate-200 bg-slate-200 dark:bg-slate-800">
-                                                <div class="skeleton-shimmer absolute inset-0"></div>
-                                                <img src="{{ $s->guru->foto_url }}" alt="{{ $s->guru->nama }}" loading="lazy" decoding="async" class="w-full h-full object-cover relative z-10 opacity-0 transition-opacity duration-300" onload="this.classList.remove('opacity-0'); this.previousElementSibling?.remove();" onerror="this.parentElement.style.display='none'; this.parentElement.nextElementSibling?.classList.remove('hidden');">
-                                            </div>
-                                            <div class="hidden w-6 h-6 rounded-full bg-blue-100 text-blue-900 font-bold text-[10px] flex items-center justify-center shrink-0">
-                                                {{ strtoupper(substr($s->guru->nama, 0, 2)) }}
-                                            </div>
-                                        @else
-                                            <div class="w-6 h-6 rounded-full bg-blue-100 text-blue-900 font-bold text-[10px] flex items-center justify-center shrink-0">
-                                                {{ strtoupper(substr($s->guru->nama, 0, 2)) }}
-                                            </div>
-                                        @endif
-                                        <div class="truncate">
-                                            <div class="text-xs font-semibold text-slate-900 truncate">{{ $s->guru->nama }}</div>
-                                            <div class="text-[10px] text-slate-400 font-mono">{{ $s->guru->no_pegawai ?: 'Guru Privat' }}</div>
-                                        </div>
+                                    <div class="truncate">
+                                        <div class="text-xs font-semibold text-slate-900 truncate">{{ $s->guru->nama }}</div>
+                                        <div class="text-[10px] text-slate-400 font-mono">{{ $s->guru->no_pegawai ?: 'Guru Privat' }}</div>
                                     </div>
                                 @else
                                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200">

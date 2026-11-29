@@ -9,36 +9,10 @@
     <div class="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-2xs">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200/70">
             <div>
-                <div class="flex items-center gap-2.5 flex-wrap">
-                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-                        {{ $isGuru ? 'Riwayat Kehadiran Saya' : 'Riwayat Kehadiran Guru' }}
-                    </h1>
-                    @if(! $isGuru)
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-900 border border-blue-200/70">
-                            <span class="w-1.5 h-1.5 rounded-full bg-blue-700"></span>
-                            {{ $currentCabang['nama'] }}
-                        </span>
-                    @endif
-                </div>
+                <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+                    {{ $isGuru ? 'Riwayat Kehadiran Saya' : 'Riwayat Kehadiran Guru' }}
+                </h1>
             </div>
-
-            <!-- Action Buttons -->
-            @if(! $isGuru)
-            <div class="flex items-center gap-2 shrink-0">
-                <a href="{{ route('presensi.index', ['cabang_id' => $currentCabang['id']]) }}"
-                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold text-xs shadow-xs transition-colors">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <rect x="7" y="7" width="3" height="3" rx="0.5" />
-                        <rect x="14" y="7" width="3" height="3" rx="0.5" />
-                        <rect x="7" y="14" width="3" height="3" rx="0.5" />
-                        <path d="M14 14h.01" />
-                        <path d="M17 14v3" />
-                        <path d="M14 17h3" />
-                    </svg>
-                    <span>Layar QR Kiosk Presensi</span>
-                </a>
-            </div>
-            @endif
         </div>
 
         <!-- Metric KPI Strip -->

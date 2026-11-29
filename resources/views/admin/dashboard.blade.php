@@ -174,6 +174,7 @@
                     <div id="chart-jenjang" class="flex justify-center min-h-[220px]"></div>
                 </div>
 
+                @if((auth()->user()?->role ?? $viewRole ?? '') !== 'cabang')
                 <div class="mt-2 pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2">
                     <div>
                         <div class="flex items-center justify-between text-[11px] mb-1">
@@ -189,11 +190,12 @@
                         <span>Sisa Slot: <strong class="text-emerald-600 font-bold">{{ $kpi['kuota_guru']['slot_tersedia'] }}</strong></span>
                     </div>
                 </div>
+                @endif
             </div>
         </div>
 
         <!-- Alert Block: Siswa Baru Belum Memiliki Guru (Mobile Card List + Desktop Table) -->
-        @if(count($unassignedStudents) > 0)
+        @if(count($unassignedStudents) > 0 && (auth()->user()?->role ?? $viewRole ?? '') !== 'cabang')
             <section class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 sm:p-3.5 shadow-2xs">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-amber-200/80">
                     <div class="flex items-start gap-2.5">
@@ -280,7 +282,8 @@
             <!-- LEFT COLUMN (8 COLS): Monitoring Kuota Guru & Jadwal Mengajar -->
             <div class="lg:col-span-8 space-y-3 sm:space-y-4">
 
-                <!-- Panel 1: Status Kuota Guru (Maksimal 6 Siswa - Race Condition Protection) -->
+                <!-- Panel 1: Status Kuota Guru (Disembunyikan untuk role Pimpinan Cabang karena dipindah ke Jadwal Mengajar) -->
+                @if((auth()->user()?->role ?? $viewRole ?? '') !== 'cabang')
                 <section id="alokasi-guru" class="bg-white border border-slate-200/90 rounded-xl p-3 sm:p-3.5 shadow-2xs">
                     <div
                         class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-200/70">
@@ -368,6 +371,7 @@
                         @endforeach
                     </div>
                 </section>
+                @endif
 
                 <!-- Panel 2: Jadwal Mengajar Hari Ini & Deteksi Bentrok Lintas Cabang (Disembunyikan untuk role Pimpinan Cabang) -->
                 @if((auth()->user()?->role ?? $viewRole ?? '') !== 'cabang')
@@ -527,12 +531,17 @@
                             </div>
                         </div>
 
-                        <div class="space-y-0.5 text-xs min-w-0">
-                            <p class="text-blue-200 text-[11px]">Token Dinamis Aktif:</p>
-                            <p class="text-base sm:text-lg font-bold font-mono tracking-widest text-emerald-300 truncate"
-                                id="live-token-text">
-                                {{ $qrTokenSession['token'] }}
-                            </p>
+                        <div class="space-y-1 text-xs min-w-0">
+                            @if((auth()->user()?->role ?? $viewRole ?? '') !== 'cabang')
+                                <p class="text-blue-200 text-[11px]">Token Dinamis Aktif:</p>
+                                <p class="text-base sm:text-lg font-bold font-mono tracking-widest text-emerald-300 truncate"
+                                    id="live-token-text">
+                                    {{ $qrTokenSession['token'] }}
+                                </p>
+                            @else
+                                <p class="text-xs font-bold text-white">Scan QR Presensi</p>
+                                <p class="text-[11px] text-blue-200">Arahkan kamera guru ke kode QR</p>
+                            @endif
                             <div class="flex items-center gap-1.5 text-[10.5px] text-blue-200">
                                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
                                 <span class="truncate">Refresh dalam <strong class="text-white"
@@ -813,11 +822,13 @@
                 </div>
             </div>
 
+            @if((auth()->user()?->role ?? $viewRole ?? '') !== 'cabang')
             <div class="mt-4 flex flex-col items-center">
                 <span class="text-xs text-slate-400 font-medium uppercase tracking-wider">Kode Token Presensi:</span>
                 <span class="text-base sm:text-lg font-bold font-mono tracking-widest text-blue-900 mt-0.5 bg-slate-100 px-3 py-1 rounded-lg"
                     id="big-qr-token">{{ $qrTokenSession['token'] ?? 'SIROJU-8492' }}</span>
             </div>
+            @endif
 
             <div class="mt-7 flex flex-col sm:flex-row items-center justify-center gap-2">
                 <button type="button" onclick="toggleQrSesi()"
