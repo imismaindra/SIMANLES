@@ -151,6 +151,80 @@
         </div>
     </div>
 
+    @if(! $isGuru && $rekapBulananGuru->isNotEmpty())
+        <!-- Rekap Kehadiran Bulanan per Guru -->
+        <section class="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div>
+                    <h2 class="text-sm sm:text-base font-bold text-slate-900">Rekap Kehadiran Bulanan per Guru</h2>
+                    <p class="text-xs text-slate-500">Ringkasan total kehadiran valid &amp; tidak valid tiap guru per bulan.</p>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                @foreach($rekapBulananGuru as $rekap)
+                    <details class="group rounded-xl border border-slate-200/80 bg-slate-50/50 overflow-hidden" @if($loop->first) open @endif>
+                        <summary class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 cursor-pointer select-none hover:bg-slate-100/70 transition-colors">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-90 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                                </svg>
+                                <span class="text-xs sm:text-sm font-bold text-slate-900">{{ $rekap['month_label'] }}</span>
+                                <span class="text-[11px] text-slate-500">({{ $rekap['gurus']->count() }} guru)</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 text-[11px] font-bold num-tabular">
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">{{ $rekap['total_valid'] }} Valid</span>
+                                <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">{{ $rekap['total_tidak_valid'] }} Tidak Valid</span>
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">{{ $rekap['total_semua'] }} Total</span>
+                            </div>
+                        </summary>
+
+                        <div class="border-t border-slate-200/80 bg-white overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70">
+                                        <th class="py-2.5 px-3.5">Guru</th>
+                                        <th class="py-2.5 px-3 text-center">Valid</th>
+                                        <th class="py-2.5 px-3 text-center">Tidak Valid</th>
+                                        <th class="py-2.5 px-3.5 text-center">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    @foreach($rekap['gurus'] as $row)
+                                        <tr class="hover:bg-slate-50/80 transition-colors">
+                                            <td class="py-2.5 px-3.5">
+                                                <a href="{{ route('presensi.riwayat', array_filter(['cabang_id' => request('cabang_id', $currentCabang['id']), 'guru_id' => $row['guru_id'], 'bulan' => $rekap['bulan'], 'tahun' => $rekap['tahun']])) }}"
+                                                    class="font-semibold text-slate-900 hover:text-blue-700 transition-colors">
+                                                    {{ $row['nama'] }}
+                                                </a>
+                                                @if(!empty($row['kualifikasi']))
+                                                    <span class="block text-[11px] text-slate-400">{{ $row['kualifikasi'] }}</span>
+                                                @endif
+                                            </td>
+                                            <td class="py-2.5 px-3 text-center num-tabular">
+                                                <span class="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold {{ $row['valid'] > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-400' }}">
+                                                    {{ $row['valid'] }}
+                                                </span>
+                                            </td>
+                                            <td class="py-2.5 px-3 text-center num-tabular">
+                                                <span class="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold {{ $row['tidak_valid'] > 0 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'text-slate-400' }}">
+                                                    {{ $row['tidak_valid'] }}
+                                                </span>
+                                            </td>
+                                            <td class="py-2.5 px-3.5 text-center font-bold text-slate-900 num-tabular">
+                                                {{ $row['total'] }}
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     <!-- Attendance History Card List -->
     @php
         $groupedPresensi = $riwayatPresensi->getCollection()->groupBy(

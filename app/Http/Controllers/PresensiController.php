@@ -454,6 +454,49 @@ class PresensiController extends Controller
             ->orderBy('nama', 'asc')
             ->get();
 
+        $rekapBulananGuru = collect();
+        if (! $isGuru) {
+            $rekapRows = (clone $query)
+                ->select(['id', 'guru_id', 'tanggal', 'jam_datang', 'jam_pulang', 'status_validasi', 'is_manual_override'])
+                ->with('guru:id,nama,kualifikasi')
+                ->get();
+
+            $rekapBulananGuru = $rekapRows
+                ->groupBy(fn ($item) => $item->tanggal ? $item->tanggal->format('Y-m') : 'lainnya')
+                ->sortKeysDesc()
+                ->map(function ($monthItems, $monthKey) {
+                    $firstDate = $monthItems->first()?->tanggal;
+                    $gurus = $monthItems
+                        ->groupBy('guru_id')
+                        ->map(function ($guruItems) {
+                            $guru = $guruItems->first()?->guru;
+
+                            return [
+                                'guru_id' => $guruItems->first()?->guru_id,
+                                'nama' => $guru?->nama ?? 'Guru',
+                                'kualifikasi' => $guru?->kualifikasi,
+                                'valid' => $guruItems->where('validitas', 'valid')->count(),
+                                'tidak_valid' => $guruItems->where('validitas', 'tidak_valid')->count(),
+                                'total' => $guruItems->count(),
+                            ];
+                        })
+                        ->sortBy('nama', SORT_NATURAL | SORT_FLAG_CASE)
+                        ->values();
+
+                    return [
+                        'month_key' => $monthKey,
+                        'month_label' => $firstDate ? $firstDate->locale('id')->translatedFormat('F Y') : 'Lainnya',
+                        'bulan' => $firstDate?->month,
+                        'tahun' => $firstDate?->year,
+                        'total_valid' => $monthItems->where('validitas', 'valid')->count(),
+                        'total_tidak_valid' => $monthItems->where('validitas', 'tidak_valid')->count(),
+                        'total_semua' => $monthItems->count(),
+                        'gurus' => $gurus,
+                    ];
+                })
+                ->values();
+        }
+
         $currentCabang = $context['currentCabang'];
 
         return view('admin.presensi.riwayat', compact(
@@ -463,6 +506,7 @@ class PresensiController extends Controller
             'totalAktifMengajar',
             'avgDurasi',
             'daftarGuru',
+            'rekapBulananGuru',
             'currentCabang',
             'context',
             'isGuru',
