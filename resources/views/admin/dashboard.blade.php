@@ -509,14 +509,16 @@
             <div class="lg:col-span-4 space-y-3 sm:space-y-4">
 
                 <!-- Card 1: Live Sesi QR Presensi Guru Cabang (Token 15-30 detik) -->
-                <section class="bg-blue-900 text-white rounded-xl p-3 sm:p-3.5 shadow-2xs relative overflow-hidden">
-                    <div class="flex items-center justify-between pb-2.5 border-b border-blue-800/80">
+                <section class="bg-gradient-to-br from-[#091534] via-[#0f2557] to-[#173982] text-white rounded-xl p-3 sm:p-3.5 shadow-lg shadow-blue-950/30 relative overflow-hidden">
+                    <div class="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-blue-500/15 blur-2xl"></div>
+                    <div class="pointer-events-none absolute -bottom-12 -left-10 w-32 h-32 rounded-full bg-indigo-950/40 blur-2xl"></div>
+                    <div class="relative z-10 flex items-center justify-between pb-2.5 border-b border-white/15">
                         <div class="flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
                             <h2 class="text-xs sm:text-sm font-bold text-white">Sesi QR Presensi Guru</h2>
                         </div>
                         <span
-                            class="text-[9.5px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded bg-blue-800 text-blue-200">
+                            class="text-[9.5px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded bg-white/15 text-blue-50 border border-white/15">
                             Sesi {{ ucfirst($qrTokenSession['tipe']) }}
                         </span>
                     </div>

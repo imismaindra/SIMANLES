@@ -652,18 +652,35 @@
                 <span>Beranda</span>
             </a>
 
-            <!-- 2. Siswa -->
-            <a href="{{ route('siswa.index') }}"
-                class="flex flex-col items-center justify-center p-2 {{ request()->routeIs('siswa.*') ? 'text-blue-900 dark:text-blue-400 font-bold' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white' }} min-w-[56px] text-[10px]">
-                <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                    <circle cx="9" cy="7" r="4" />
-                </svg>
-                <span>Siswa</span>
-            </a>
+            <!-- 2. Pengguna (Dropdown ke atas: Data Pengguna & Cabang) -->
+            <div class="relative bottom-nav-dropdown-wrapper">
+                <button type="button" onclick="toggleBottomNavDropdown('nav-dd-pengguna')"
+                    class="flex flex-col items-center justify-center p-2 {{ $catOperasionalActive ? 'text-blue-900 dark:text-blue-400 font-bold' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white' }} min-w-[56px] text-[10px] cursor-pointer">
+                    <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                    <span>Pengguna</span>
+                </button>
+
+                <div id="nav-dd-pengguna" class="bottom-nav-dropdown hidden absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-52 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xl py-1.5 text-xs z-50">
+                    <div class="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                        Data Pengguna & Cabang
+                    </div>
+                    <a href="{{ route('siswa.index', ['cabang_id' => $currentCabang['id'] ?? 'cab-ponokawan']) }}"
+                        class="flex items-center gap-2 px-3.5 py-2.5 {{ request()->routeIs('siswa.*') ? 'bg-blue-50 text-blue-900 font-bold' : 'text-slate-700 hover:bg-slate-50 font-medium' }} transition-colors">
+                        <span class="w-1.5 h-1.5 rounded-full {{ request()->routeIs('siswa.*') ? 'bg-blue-700' : 'bg-slate-400' }}"></span>
+                        <span>Data & Pendaftaran Siswa</span>
+                    </a>
+                    <a href="{{ route('guru.index', ['cabang_id' => $currentCabang['id'] ?? 'cab-ponokawan']) }}"
+                        class="flex items-center gap-2 px-3.5 py-2.5 {{ request()->routeIs('guru.*') ? 'bg-blue-50 text-blue-900 font-bold' : 'text-slate-700 hover:bg-slate-50 font-medium' }} transition-colors">
+                        <span class="w-1.5 h-1.5 rounded-full {{ request()->routeIs('guru.*') ? 'bg-blue-700' : 'bg-slate-400' }}"></span>
+                        <span>Distribusi & Guru</span>
+                    </a>
+                </div>
+            </div>
 
             <!-- 3. Primary Center: QR Absen (Floating Target) -->
-            <a href="{{ route('presensi.index') }}"
+            <a href="{{ route('presensi.index', ['cabang_id' => $currentCabang['id'] ?? 'cab-ponokawan']) }}"
                 class="flex flex-col items-center justify-center -mt-4 bg-blue-900 text-white rounded-full w-12 h-12 shadow-lg hover:bg-blue-800 active:scale-95 transition-transform"
                 title="Presensi & Layar QR">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -680,24 +697,61 @@
                 </svg>
             </a>
 
-            <!-- 4. Keuangan & SPP -->
-            <a href="{{ route('spp.index') }}"
-                class="flex flex-col items-center justify-center p-2 {{ request()->routeIs('spp.*') ? 'text-blue-900 dark:text-blue-400 font-bold' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white' }} min-w-[56px] text-[10px]">
-                <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <rect width="20" height="14" x="2" y="5" rx="2" />
-                    <line x1="2" x2="22" y1="10" y2="10" />
-                </svg>
-                <span>SPP</span>
-            </a>
+            <!-- 4. Akademik (Dropdown ke atas: Jadwal & Riwayat Kehadiran, tanpa Layar QR & Presensi) -->
+            <div class="relative bottom-nav-dropdown-wrapper">
+                <button type="button" onclick="toggleBottomNavDropdown('nav-dd-akademik')"
+                    class="flex flex-col items-center justify-center p-2 {{ request()->routeIs('jadwal.*', 'presensi.riwayat') ? 'text-blue-900 dark:text-blue-400 font-bold' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white' }} min-w-[56px] text-[10px] cursor-pointer">
+                    <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                    </svg>
+                    <span>Akademik</span>
+                </button>
 
-            <!-- 5. Menu Drawer -->
-            <button type="button" onclick="toggleMobileMenu()"
-                class="flex flex-col items-center justify-center p-2 text-slate-500 hover:text-slate-900 dark:hover:text-white min-w-[56px] text-[10px]">
-                <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-                <span>Menu</span>
-            </button>
+                <div id="nav-dd-akademik" class="bottom-nav-dropdown hidden absolute bottom-full right-0 mb-3 w-52 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xl py-1.5 text-xs z-50">
+                    <div class="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                        Akademik
+                    </div>
+                    <a href="{{ route('jadwal.index', ['cabang_id' => $currentCabang['id'] ?? 'cab-ponokawan']) }}"
+                        class="flex items-center gap-2 px-3.5 py-2.5 {{ request()->routeIs('jadwal.*') ? 'bg-blue-50 text-blue-900 font-bold' : 'text-slate-700 hover:bg-slate-50 font-medium' }} transition-colors">
+                        <span class="w-1.5 h-1.5 rounded-full {{ request()->routeIs('jadwal.*') ? 'bg-blue-700' : 'bg-slate-400' }}"></span>
+                        <span>Jadwal Mengajar</span>
+                    </a>
+                    <a href="{{ route('presensi.riwayat', ['cabang_id' => $currentCabang['id'] ?? 'cab-ponokawan']) }}"
+                        class="flex items-center gap-2 px-3.5 py-2.5 {{ request()->routeIs('presensi.riwayat') ? 'bg-blue-50 text-blue-900 font-bold' : 'text-slate-700 hover:bg-slate-50 font-medium' }} transition-colors">
+                        <span class="w-1.5 h-1.5 rounded-full {{ request()->routeIs('presensi.riwayat') ? 'bg-blue-700' : 'bg-slate-400' }}"></span>
+                        <span>Riwayat Kehadiran Guru</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- 5. Keuangan (Dropdown ke atas: Keuangan & Kas) -->
+            <div class="relative bottom-nav-dropdown-wrapper">
+                <button type="button" onclick="toggleBottomNavDropdown('nav-dd-keuangan')"
+                    class="flex flex-col items-center justify-center p-2 {{ $catKeuanganActive ? 'text-blue-900 dark:text-blue-400 font-bold' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white' }} min-w-[56px] text-[10px] cursor-pointer">
+                    <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <rect width="20" height="14" x="2" y="5" rx="2" />
+                        <line x1="2" x2="22" y1="10" y2="10" />
+                    </svg>
+                    <span>Keuangan</span>
+                </button>
+
+                <div id="nav-dd-keuangan" class="bottom-nav-dropdown hidden absolute bottom-full right-0 mb-3 w-52 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xl py-1.5 text-xs z-50">
+                    <div class="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                        Keuangan & Kas
+                    </div>
+                    <a href="{{ route('spp.index', ['cabang_id' => $currentCabang['id'] ?? 'cab-ponokawan']) }}"
+                        class="flex items-center gap-2 px-3.5 py-2.5 {{ request()->routeIs('spp.*') ? 'bg-blue-50 text-blue-900 font-bold' : 'text-slate-700 hover:bg-slate-50 font-medium' }} transition-colors">
+                        <span class="w-1.5 h-1.5 rounded-full {{ request()->routeIs('spp.*') ? 'bg-blue-700' : 'bg-slate-400' }}"></span>
+                        <span>Tagihan & SPP Siswa</span>
+                    </a>
+                    <a href="{{ route('kas.index', ['cabang_id' => $currentCabang['id'] ?? 'cab-ponokawan']) }}"
+                        class="flex items-center gap-2 px-3.5 py-2.5 {{ request()->routeIs('kas.*') ? 'bg-blue-50 text-blue-900 font-bold' : 'text-slate-700 hover:bg-slate-50 font-medium' }} transition-colors">
+                        <span class="w-1.5 h-1.5 rounded-full {{ request()->routeIs('kas.*') ? 'bg-blue-700' : 'bg-slate-400' }}"></span>
+                        <span>Buku Kas & Kwitansi</span>
+                    </a>
+                </div>
+            </div>
             @endif
         </div>
     </nav>
@@ -803,6 +857,22 @@
                 document.body.classList.remove('overflow-hidden');
             }
         }
+
+        function toggleBottomNavDropdown(id) {
+            const target = document.getElementById(id);
+            if (!target) return;
+            const willOpen = target.classList.contains('hidden');
+            document.querySelectorAll('.bottom-nav-dropdown').forEach(el => el.classList.add('hidden'));
+            if (willOpen) {
+                target.classList.remove('hidden');
+            }
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.bottom-nav-dropdown-wrapper')) {
+                document.querySelectorAll('.bottom-nav-dropdown').forEach(el => el.classList.add('hidden'));
+            }
+        });
 
         function toggleProfileDropdown() {
             const dd = document.getElementById('user-profile-dropdown');
