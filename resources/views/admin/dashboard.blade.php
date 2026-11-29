@@ -820,7 +820,7 @@
                 <!-- Floating countdown badge -->
                 <div
                     class="absolute -bottom-3 px-3 py-0.5 rounded-full bg-slate-900 text-white text-[11px] font-bold shadow-md whitespace-nowrap">
-                    Kadaluarsa: <span id="modal-countdown" class="text-amber-400">{{ $qrTokenSession['expires_in_seconds'] ?? 25 }} detik</span>
+                    Kadaluarsa: <span id="modal-countdown" class="text-amber-400">{{ (int) round($qrTokenSession['expires_in_seconds'] ?? 25) }} detik</span>
                 </div>
             </div>
 
@@ -832,15 +832,10 @@
             </div>
             @endif
 
-            <div class="mt-7 flex flex-col sm:flex-row items-center justify-center gap-2">
-                <button type="button" onclick="toggleQrSesi()"
-                    class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 text-xs font-bold transition-colors"
-                    id="btn-toggle-sesi">
-                    Ganti ke Sesi Pulang
-                </button>
+            <div class="mt-7 flex items-center justify-center">
                 <button type="button" onclick="refreshQrTokenManual()"
-                    class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white text-xs font-bold transition-colors">
-                    Regenerate Token
+                    class="w-full px-5 py-3 rounded-xl bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white text-sm font-bold transition-colors">
+                    Perbarui QR Code
                 </button>
             </div>
         </div>
@@ -917,11 +912,11 @@
 
     @push('scripts')
         <script>
-            let countdown = {{ $qrTokenSession['expires_in_seconds'] ?? 25 }};
+            let countdown = {{ (int) round($qrTokenSession['expires_in_seconds'] ?? 25) }};
             let currentQrSesi = '{{ $qrTokenSession['tipe'] ?? 'datang' }}';
 
             setInterval(() => {
-                countdown--;
+                countdown = Math.max(0, Math.round(countdown) - 1);
                 if (countdown <= 0) {
                     refreshQrTokenManual();
                 }
@@ -941,20 +936,6 @@
                 document.getElementById('reg-total-bayar').textContent = 'Rp ' + total.toLocaleString('id-ID');
             }
 
-            async function toggleQrSesi() {
-                const btn = document.getElementById('btn-toggle-sesi');
-                if (currentQrSesi === 'datang') {
-                    currentQrSesi = 'pulang';
-                    if (btn) btn.textContent = 'Ganti ke Sesi Datang';
-                    alert('Sesi presensi beralih ke: SESI PULANG. QR code telah disesuaikan.');
-                } else {
-                    currentQrSesi = 'datang';
-                    if (btn) btn.textContent = 'Ganti ke Sesi Pulang';
-                    alert('Sesi presensi beralih ke: SESI DATANG. QR code telah disesuaikan.');
-                }
-                await refreshQrTokenManual();
-            }
-
             async function refreshQrTokenManual() {
                 try {
                     const res = await fetch('/api/absensi/qr', {
@@ -969,7 +950,7 @@
                     const data = await res.json();
                     if (data.success) {
                         const token = data.data.token;
-                        countdown = data.data.expires_in_seconds;
+                        countdown = Math.max(0, Math.round(Number(data.data.expires_in_seconds) || 0));
                         const liveEl = document.getElementById('live-token-text');
                         const bigEl = document.getElementById('big-qr-token');
                         if (liveEl) liveEl.textContent = token;
