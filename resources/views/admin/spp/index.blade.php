@@ -151,8 +151,7 @@
                         <th class="py-3 px-4">Periode</th>
                         <th class="py-3 px-4">Nominal SPP</th>
                         <th class="py-3 px-4 text-center">Status</th>
-                        <th class="py-3 px-4">No. Kwitansi Resmi</th>
-                        <th class="py-3 px-4">Tanggal Bayar / Penyetor</th>
+                        <th class="py-3 px-4">Tanggal</th>
                         <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
@@ -176,34 +175,37 @@
                             </td>
                             <td class="py-3 px-4 text-center">
                                 @if($item->status === 'lunas')
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                        &check; Lunas
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                                        Lunas
                                     </span>
                                 @else
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
                                         Belum Bayar
                                     </span>
                                 @endif
                             </td>
-                            <td class="py-3 px-4">
-                                @if($item->no_kwitansi)
-                                    <span class="font-mono text-xs font-bold text-blue-900 bg-blue-50 px-2 py-0.5 rounded border border-blue-200/70">
-                                        {{ $item->no_kwitansi }}
-                                    </span>
-                                @else
-                                    <span class="text-slate-400 italic text-xs">-</span>
-                                @endif
-                            </td>
-                            <td class="py-3 px-4 text-xs">
+                            <td class="py-3 px-4 text-xs whitespace-nowrap">
                                 @if($item->tanggal_bayar)
-                                    <div class="font-semibold text-slate-900">{{ \Illuminate\Support\Carbon::parse($item->tanggal_bayar)->format('d/m/Y') }}</div>
-                                    <div class="text-[11px] text-slate-500">Penyetor: {{ $item->nama_pembayar ?: '-' }}</div>
+                                    <span class="font-semibold text-slate-900 num-tabular">{{ \Illuminate\Support\Carbon::parse($item->tanggal_bayar)->format('d/m/Y') }}</span>
                                 @else
                                     <span class="text-slate-400 italic text-xs">-</span>
                                 @endif
                             </td>
                             <td class="py-3 px-4 text-right">
                                 <div class="inline-flex items-center gap-1.5 justify-end">
+                                    <button type="button"
+                                        onclick="openDetailSppModal(this)"
+                                        data-siswa="{{ $item->siswa->nama ?? 'Siswa' }}"
+                                        data-kelas="{{ trim(($item->siswa->jenjang ?? '').' · Kelas '.($item->siswa->kelas ?? '')) }}"
+                                        data-periode="{{ ($namaBulanList[$item->bulan] ?? $item->bulan).' '.$item->tahun }}"
+                                        data-nominal="Rp {{ number_format($item->nominal, 0, ',', '.') }}"
+                                        data-status="{{ $item->status === 'lunas' ? 'Lunas' : 'Belum Bayar' }}"
+                                        data-tanggal="{{ $item->tanggal_bayar ? \Illuminate\Support\Carbon::parse($item->tanggal_bayar)->format('d/m/Y') : '-' }}"
+                                        data-kwitansi="{{ $item->no_kwitansi ?: '-' }}"
+                                        data-penyetor="{{ $item->nama_pembayar ?: '-' }}"
+                                        class="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-semibold transition-colors">
+                                        Detail
+                                    </button>
                                     @if($item->status !== 'lunas')
                                         <!-- Tombol Bayar SPP -->
                                         <button type="button" onclick="openBayarModal('{{ $item->id }}', '{{ $item->siswa->nama ?? 'Siswa' }}', '{{ $item->nominal }}', '{{ $item->siswa->nama_ibu ?? '' }}')"
@@ -237,7 +239,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="py-12 text-center text-slate-400 text-sm">
+                            <td colspan="7" class="py-12 text-center text-slate-400 text-sm">
                                 Tidak ada tagihan SPP untuk periode {{ $namaBulanList[$selectedBulan] ?? $selectedBulan }} {{ $selectedTahun }}.
                                 <div class="mt-2">
                                     <button type="button" onclick="openModal('modal-generate-billing')" class="text-blue-900 font-semibold underline text-xs">
@@ -356,7 +358,71 @@
     </div>
 </div>
 
+<!-- Modal 3: Detail Tagihan SPP (No. Kwitansi & Penyetor) -->
+<div id="modal-detail-spp" onclick="closeModal('modal-detail-spp')" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden flex items-center justify-center p-3 sm:p-4">
+    <div onclick="event.stopPropagation()" class="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+                <h3 class="font-bold text-slate-900 text-base">Detail Tagihan SPP</h3>
+                <p id="detail-spp-siswa" class="text-xs text-slate-500 mt-0.5">-</p>
+            </div>
+            <button type="button" onclick="closeModal('modal-detail-spp')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <div class="space-y-2.5 text-xs">
+            <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+                <span class="text-slate-500">Periode</span>
+                <span id="detail-spp-periode" class="font-semibold text-slate-900">-</span>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+                <span class="text-slate-500">Nominal SPP</span>
+                <span id="detail-spp-nominal" class="font-bold text-slate-900 num-tabular">-</span>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+                <span class="text-slate-500">Status</span>
+                <span id="detail-spp-status" class="font-bold text-slate-900">-</span>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+                <span class="text-slate-500">Tanggal Bayar</span>
+                <span id="detail-spp-tanggal" class="font-semibold text-slate-900 num-tabular">-</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-2">
+                <div>
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">No. Kwitansi Resmi</span>
+                    <span id="detail-spp-kwitansi" class="font-mono text-xs font-bold text-blue-900 break-all">-</span>
+                </div>
+                <div>
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Nama Penyetor</span>
+                    <span id="detail-spp-penyetor" class="text-xs font-semibold text-slate-900">-</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex justify-end pt-1">
+            <button type="button" onclick="closeModal('modal-detail-spp')"
+                class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
 <script>
+    function openDetailSppModal(btn) {
+        document.getElementById('detail-spp-siswa').textContent = btn.dataset.siswa + ' (' + btn.dataset.kelas + ')';
+        document.getElementById('detail-spp-periode').textContent = btn.dataset.periode;
+        document.getElementById('detail-spp-nominal').textContent = btn.dataset.nominal;
+        document.getElementById('detail-spp-status').textContent = btn.dataset.status;
+        document.getElementById('detail-spp-tanggal').textContent = btn.dataset.tanggal;
+        document.getElementById('detail-spp-kwitansi').textContent = btn.dataset.kwitansi;
+        document.getElementById('detail-spp-penyetor').textContent = btn.dataset.penyetor;
+        openModal('modal-detail-spp');
+    }
+
     function openBayarModal(sppId, namaSiswa, nominal, namaIbu) {
         document.getElementById('bayar-modal-sub').textContent = 'Siswa: ' + namaSiswa;
         document.getElementById('bayar-nominal-display').value = 'Rp ' + Number(nominal).toLocaleString('id-ID');

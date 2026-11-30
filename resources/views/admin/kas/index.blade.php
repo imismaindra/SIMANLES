@@ -145,7 +145,8 @@
                         <tr>
                             <th class="py-3 px-4 w-12 text-center">#</th>
                             <th class="py-3 px-4">Tanggal</th>
-                            <th class="py-3 px-4">Tipe & Kategori</th>
+                            <th class="py-3 px-4 text-center">Tipe</th>
+                            <th class="py-3 px-4">Kategori</th>
                             <th class="py-3 px-4">Keterangan</th>
                             <th class="py-3 px-4 text-right">Nominal</th>
                         </tr>
@@ -156,33 +157,33 @@
                                 <td class="py-3 px-4 text-center text-xs text-slate-400 num-tabular">
                                     {{ $transaksiList->firstItem() + $idx }}
                                 </td>
-                                <td class="py-3 px-4 font-mono text-xs text-slate-700 num-tabular">
+                                <td class="py-3 px-4 font-mono text-xs text-slate-700 num-tabular whitespace-nowrap">
                                     {{ \Illuminate\Support\Carbon::parse($t->tanggal)->format('d/m/Y') }}
                                 </td>
+                                <td class="py-3 px-4 text-center whitespace-nowrap">
+                                    @if($t->tipe === 'masuk')
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                                            Masuk
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200 whitespace-nowrap">
+                                            Keluar
+                                        </span>
+                                    @endif
+                                </td>
                                 <td class="py-3 px-4">
-                                    <div class="flex items-center gap-1.5">
-                                        @if($t->tipe === 'masuk')
-                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                                + Masuk
-                                            </span>
-                                        @else
-                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200">
-                                                - Keluar
-                                            </span>
-                                        @endif
-                                        <span class="font-semibold text-slate-800 text-xs">{{ $t->kategori }}</span>
-                                    </div>
+                                    <span class="font-semibold text-slate-800 text-xs">{{ $t->kategori }}</span>
                                 </td>
                                 <td class="py-3 px-4 text-xs text-slate-700 max-w-xs truncate" title="{{ $t->keterangan }}">
                                     {{ $t->keterangan }}
                                 </td>
-                                <td class="py-3 px-4 text-right font-bold {{ $t->tipe === 'masuk' ? 'text-emerald-800' : 'text-rose-800' }} num-tabular text-xs sm:text-sm">
-                                    {{ $t->tipe === 'masuk' ? '+' : '-' }} Rp {{ number_format($t->nominal, 0, ',', '.') }}
+                                <td class="py-3 px-4 text-right font-bold {{ $t->tipe === 'masuk' ? 'text-emerald-800' : 'text-rose-800' }} num-tabular text-xs sm:text-sm whitespace-nowrap">
+                                    Rp {{ number_format($t->nominal, 0, ',', '.') }}
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="py-12 text-center text-slate-400 text-sm">
+                                <td colspan="6" class="py-12 text-center text-slate-400 text-sm">
                                     Belum ada transaksi kas yang dicatat pada periode ini.
                                 </td>
                             </tr>
