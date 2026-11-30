@@ -35,6 +35,10 @@ class AdminDashboardController extends Controller
             $viewRole = 'cabang';
         }
 
+        if ($viewRole === 'pusat' && ($selectedCabangParam === 'all' || ! $request->filled('cabang_id'))) {
+            return $this->pusat($request, app(CabangContextService::class));
+        }
+
         // 1. Ambil Data Cabang
         $cabangs = Cabang::withCount(['siswa' => fn ($q) => $q->where('status', 'aktif')])
             ->get();

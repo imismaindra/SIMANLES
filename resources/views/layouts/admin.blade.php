@@ -106,24 +106,19 @@
                     @endphp
 
                     @if(! $isGuru)
-                    @if($isPusat)
-                    <!-- Standalone Top Item: Dashboard Pusat (Semua Cabang) -->
-                    <a href="{{ route('admin.dashboard.pusat') }}"
-                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg {{ request()->routeIs('admin.dashboard.pusat') ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium' }} transition-all mb-1.5">
-                        <svg class="w-4 h-4 {{ request()->routeIs('admin.dashboard.pusat') ? 'text-white' : 'text-amber-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                        </svg>
-                        <span class="text-xs font-semibold truncate">Dashboard Seluruh Cabang</span>
-                    </a>
-                    @endif
-
-                    <!-- Standalone Top Item: Dashboard Cabang -->
-                    <a href="{{ route('admin.dashboard', ['cabang_id' => $currentCabang['id'] ?? 'cab-ponokawan']) }}"
-                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg {{ request()->routeIs('admin.dashboard', 'dashboard', 'admin.home') ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium' }} transition-all mb-2">
-                        <svg class="w-4 h-4 {{ request()->routeIs('admin.dashboard', 'dashboard', 'admin.home') ? 'text-white' : 'text-blue-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <!-- Standalone Top Item: Dashboard -->
+                    @php
+                        $isDashboardActive = request()->routeIs('admin.dashboard', 'dashboard', 'admin.home', 'admin.dashboard.pusat');
+                        $dashboardUrl = $isPusat
+                            ? route('admin.dashboard', ['cabang_id' => 'all'])
+                            : route('admin.dashboard', ['cabang_id' => $currentCabang['id'] ?? 'cab-ponokawan']);
+                    @endphp
+                    <a href="{{ $dashboardUrl }}"
+                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg {{ $isDashboardActive ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium' }} transition-all mb-2">
+                        <svg class="w-4 h-4 {{ $isDashboardActive ? 'text-white' : 'text-blue-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
                         </svg>
-                        <span class="text-xs font-semibold">Dashboard Cabang</span>
+                        <span class="text-xs font-semibold">Dashboard</span>
                     </a>
 
                     <!-- Dropdown: Operasional Cabang / Data Pengguna -->
@@ -382,16 +377,35 @@
                     </a>
 
                     @if(! $isGuru)
-                    <!-- Static Cabang Label (Tidak bisa pindah cabang dari header) -->
-                    <div class="flex items-center gap-2 min-w-0">
-                        <span class="w-2 h-2 rounded-full bg-blue-700 shrink-0"></span>
-                        <span class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 truncate">
-                            {{ $currentCabang['nama'] ?? 'Cabang Ponokawan' }}
-                            @if(!empty($currentCabang['kode']))
-                                <span class="text-[11px] font-mono font-semibold text-slate-500 ml-0.5">({{ $currentCabang['kode'] }})</span>
-                            @endif
-                        </span>
-                    </div>
+                        @if($isPusat && request()->routeIs('admin.dashboard', 'dashboard', 'admin.home', 'admin.dashboard.pusat'))
+                            @php
+                                $isAllCabangView = request()->routeIs('admin.dashboard.pusat') || request('cabang_id', 'all') === 'all';
+                            @endphp
+                            <form method="GET" action="{{ route('admin.dashboard') }}" class="flex items-center gap-2 min-w-0">
+                                <span class="w-2 h-2 rounded-full bg-blue-700 shrink-0"></span>
+                                <select name="cabang_id" onchange="this.form.submit()" aria-label="Pilih Cabang Dashboard"
+                                    class="py-1.5 pl-2.5 pr-7 text-xs sm:text-sm font-bold text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 truncate max-w-[210px] sm:max-w-[300px] cursor-pointer">
+                                    <option value="all" {{ $isAllCabangView ? 'selected' : '' }}>
+                                        Seluruh Cabang (Rekap Semua)
+                                    </option>
+                                    @foreach(($daftarCabang ?? []) as $cabItem)
+                                        <option value="{{ $cabItem['id'] }}" {{ ! $isAllCabangView && ($currentCabang['id'] ?? '') === $cabItem['id'] ? 'selected' : '' }}>
+                                            {{ $cabItem['nama'] }} ({{ $cabItem['kode'] }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </form>
+                        @else
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-2 h-2 rounded-full bg-blue-700 shrink-0"></span>
+                                <span class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 truncate">
+                                    {{ $currentCabang['nama'] ?? 'Cabang Ponokawan' }}
+                                    @if(!empty($currentCabang['kode']))
+                                        <span class="text-[11px] font-mono font-semibold text-slate-500 ml-0.5">({{ $currentCabang['kode'] }})</span>
+                                    @endif
+                                </span>
+                            </div>
+                        @endif
                     @else
                     <div class="flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full bg-emerald-500"></span>

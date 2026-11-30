@@ -7,33 +7,11 @@
 
         <!-- Header: Cabang Context & Finding Operasional -->
         <div class="bg-white border border-slate-200/90 rounded-xl p-3.5 sm:p-4 shadow-2xs">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-200/70">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-200/70">
                 <div>
                     <h1 class="text-lg sm:text-xl lg:text-2xl font-bold tracking-tight text-slate-900">Dashboard
                         Operasional</h1>
                 </div>
-
-                @if(($viewRole ?? '') === 'pusat' && count($daftarCabang ?? []) > 0)
-                    <div class="flex flex-wrap items-center gap-2">
-                        <form method="GET" action="{{ route('admin.dashboard') }}" class="flex items-center gap-2">
-                            <label for="dashboard-cabang-filter" class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider shrink-0">
-                                Cabang:
-                            </label>
-                            <select id="dashboard-cabang-filter" name="cabang_id" onchange="this.form.submit()"
-                                class="py-1.5 pl-3 pr-8 text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600">
-                                @foreach($daftarCabang as $cabItem)
-                                    <option value="{{ $cabItem['id'] }}" {{ ($currentCabang['id'] ?? '') === $cabItem['id'] ? 'selected' : '' }}>
-                                        {{ $cabItem['nama'] }} ({{ $cabItem['kode'] }})
-                                    </option>
-                                @endforeach
-                            </select>
-                        </form>
-                        <a href="{{ route('admin.dashboard.pusat') }}"
-                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200/80 transition-colors whitespace-nowrap">
-                            Semua Cabang
-                        </a>
-                    </div>
-                @endif
             </div>
 
             <!-- Quick Summary Indicators (Mobile friendly pills) -->
