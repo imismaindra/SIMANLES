@@ -22,18 +22,18 @@
             </div>
 
             <!-- Tombol Aksi Header -->
-            <div class="flex flex-wrap items-center justify-end gap-2.5 w-full lg:w-auto">
+            <div class="flex items-center justify-start lg:justify-end gap-2 shrink-0">
                 <button type="button" onclick="window.print()"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 active:bg-slate-300 text-slate-700 font-semibold text-xs border border-slate-200/80 transition-colors">
-                    <svg class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 active:bg-slate-300 text-slate-700 font-semibold text-xs border border-slate-200/80 transition-colors whitespace-nowrap">
+                    <svg class="w-4 h-4 text-slate-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                     </svg>
                     <span>Cetak Laporan</span>
                 </button>
 
                 <a href="{{ route('admin.dashboard', ['cabang_id' => $currentCabang['id'] ?? 'cab-ponokawan']) }}"
-                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold text-xs shadow-xs transition-colors">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold text-xs shadow-xs transition-colors whitespace-nowrap">
+                    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
                     </svg>
                     <span>Buka Dashboard Cabang</span>
@@ -42,83 +42,83 @@
         </div>
 
         <!-- 4 Global Executive KPI Cards Strip -->
-        <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
             <!-- KPI 1: Total Siswa Seluruh Cabang -->
-            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70 flex flex-col justify-between">
-                <div class="flex items-center justify-between">
+            <div class="p-4 rounded-xl bg-slate-50/90 border border-slate-200/80 flex flex-col justify-between gap-2">
+                <div class="flex items-center justify-between gap-2">
                     <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Siswa Aktif</p>
                     @if($totalSiswaAntreKonsolidasi > 0)
-                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200 whitespace-nowrap shrink-0">
                             {{ $totalSiswaAntreKonsolidasi }} Antre
                         </span>
                     @else
-                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-200">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-200 whitespace-nowrap shrink-0">
                             Terbimbing
                         </span>
                     @endif
                 </div>
-                <div class="mt-2 flex items-baseline gap-1.5">
-                    <span class="text-3xl font-extrabold text-slate-900 num-tabular">{{ $totalSiswaKonsolidasi }}</span>
+                <div class="flex items-baseline gap-1.5">
+                    <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 num-tabular">{{ $totalSiswaKonsolidasi }}</span>
                     <span class="text-xs text-slate-500">siswa di {{ $totalCabangAktif }} cabang</span>
                 </div>
-                <div class="mt-2 text-[11px] text-slate-500 font-medium num-tabular truncate">
+                <div class="text-[11px] text-slate-500 font-medium num-tabular truncate">
                     TK: {{ $jenjangKonsolidasi['TK'] }} · SD: {{ $jenjangKonsolidasi['SD'] }} · SMP: {{ $jenjangKonsolidasi['SMP'] }} · SMA: {{ $jenjangKonsolidasi['SMA_SMK'] }}
                 </div>
             </div>
 
             <!-- KPI 2: Total Guru & Kapasitas Jaringan -->
-            <div class="p-4 rounded-xl bg-blue-50/60 border border-blue-200/60 flex flex-col justify-between">
-                <div class="flex items-center justify-between">
+            <div class="p-4 rounded-xl bg-blue-50/60 border border-blue-200/70 flex flex-col justify-between gap-2">
+                <div class="flex items-center justify-between gap-2">
                     <p class="text-[11px] font-semibold text-blue-900 uppercase tracking-wider">Kapasitas Slot Guru</p>
-                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded {{ $utilisasiGlobal >= 90 ? 'bg-amber-100 text-amber-900 border border-amber-200' : 'bg-emerald-100 text-emerald-900 border border-emerald-200' }}">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 {{ $utilisasiGlobal >= 90 ? 'bg-amber-100 text-amber-900 border border-amber-200' : 'bg-emerald-100 text-emerald-900 border border-emerald-200' }}">
                         {{ $utilisasiGlobal }}% Terpakai
                     </span>
                 </div>
-                <div class="mt-2 flex items-baseline gap-1.5">
-                    <span class="text-3xl font-extrabold text-blue-950 num-tabular">{{ $totalSlotTerpakaiKonsolidasi }}</span>
-                    <span class="text-xs text-blue-700">/ {{ $totalSlotTotalKonsolidasi }} slot total</span>
+                <div class="flex items-baseline gap-1.5">
+                    <span class="text-2xl sm:text-3xl font-extrabold text-blue-950 num-tabular">{{ $totalSlotTerpakaiKonsolidasi }}</span>
+                    <span class="text-xs text-blue-700 whitespace-nowrap">/ {{ $totalSlotTotalKonsolidasi }} slot total</span>
                 </div>
-                <div class="mt-2 flex items-center justify-between text-[11px] text-blue-800">
+                <div class="flex items-center justify-between gap-2 text-[11px] text-blue-800">
                     <span>{{ $totalGuruKonsolidasi }} guru bertugas</span>
-                    <span class="font-semibold text-emerald-700">Sisa {{ $totalSlotSisaKonsolidasi }} slot</span>
+                    <span class="font-semibold text-emerald-700 whitespace-nowrap">Sisa {{ $totalSlotSisaKonsolidasi }} slot</span>
                 </div>
             </div>
 
             <!-- KPI 3: Total Kas Bersih Konsolidasi -->
-            <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/60 flex flex-col justify-between">
-                <div class="flex items-center justify-between">
+            <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/70 flex flex-col justify-between gap-2">
+                <div class="flex items-center justify-between gap-2">
                     <p class="text-[11px] font-semibold text-emerald-900 uppercase tracking-wider">Kas Bersih Konsolidasi</p>
-                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-200">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 border border-emerald-200 whitespace-nowrap shrink-0">
                         {{ now()->translatedFormat('M Y') }}
                     </span>
                 </div>
-                <div class="mt-2">
-                    <span class="text-2xl sm:text-3xl font-extrabold text-emerald-950 num-tabular">
+                <div>
+                    <span class="text-xl sm:text-2xl font-extrabold text-emerald-950 num-tabular whitespace-nowrap">
                         Rp {{ number_format($totalSaldoKasKonsolidasi, 0, ',', '.') }}
                     </span>
                 </div>
-                <div class="mt-2 flex items-center justify-between text-[11px] text-emerald-800 truncate">
+                <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-emerald-800 num-tabular">
                     <span>Masuk: Rp {{ number_format($totalKasMasukBulanIni, 0, ',', '.') }}</span>
                     <span>Keluar: Rp {{ number_format($totalKasKeluarBulanIni, 0, ',', '.') }}</span>
                 </div>
             </div>
 
             <!-- KPI 4: Penerimaan & Piutang SPP Konsolidasi -->
-            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70 flex flex-col justify-between">
-                <div class="flex items-center justify-between">
-                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Penerimaan SPP Bulan Ini</p>
-                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 border border-blue-200">
+            <div class="p-4 rounded-xl bg-slate-50/90 border border-slate-200/80 flex flex-col justify-between gap-2">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Penerimaan SPP</p>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-900 border border-blue-200 whitespace-nowrap shrink-0">
                         {{ $persenSppLunasGlobal }}% Lunas
                     </span>
                 </div>
-                <div class="mt-2">
-                    <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 num-tabular">
+                <div>
+                    <span class="text-xl sm:text-2xl font-extrabold text-slate-900 num-tabular whitespace-nowrap">
                         Rp {{ number_format($totalSppLunasBulanIni, 0, ',', '.') }}
                     </span>
                 </div>
-                <div class="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 num-tabular">
                     <span>Piutang/Tempo:</span>
-                    <span class="font-bold text-amber-700">Rp {{ number_format($totalSppPiutangBulanIni, 0, ',', '.') }}</span>
+                    <span class="font-bold text-amber-700 whitespace-nowrap">Rp {{ number_format($totalSppPiutangBulanIni, 0, ',', '.') }}</span>
                 </div>
             </div>
         </div>
@@ -157,21 +157,29 @@
                 <div id="chart-konsolidasi-jenjang" class="w-full flex items-center justify-center"></div>
             </div>
             <div class="pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
-                <div class="p-2 rounded-lg bg-slate-50 border border-slate-100">
-                    <p class="text-[10px] text-slate-400 uppercase font-semibold">TK</p>
-                    <p class="text-sm font-bold text-slate-800">{{ $jenjangKonsolidasi['TK'] }} siswa</p>
+                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 font-semibold">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>TK
+                    </span>
+                    <span class="text-sm font-bold text-slate-800 num-tabular">{{ $jenjangKonsolidasi['TK'] }}</span>
                 </div>
-                <div class="p-2 rounded-lg bg-slate-50 border border-slate-100">
-                    <p class="text-[10px] text-slate-400 uppercase font-semibold">SD</p>
-                    <p class="text-sm font-bold text-slate-800">{{ $jenjangKonsolidasi['SD'] }} siswa</p>
+                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 font-semibold">
+                        <span class="w-2 h-2 rounded-full bg-blue-500"></span>SD
+                    </span>
+                    <span class="text-sm font-bold text-slate-800 num-tabular">{{ $jenjangKonsolidasi['SD'] }}</span>
                 </div>
-                <div class="p-2 rounded-lg bg-slate-50 border border-slate-100">
-                    <p class="text-[10px] text-slate-400 uppercase font-semibold">SMP</p>
-                    <p class="text-sm font-bold text-slate-800">{{ $jenjangKonsolidasi['SMP'] }} siswa</p>
+                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 font-semibold">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>SMP
+                    </span>
+                    <span class="text-sm font-bold text-slate-800 num-tabular">{{ $jenjangKonsolidasi['SMP'] }}</span>
                 </div>
-                <div class="p-2 rounded-lg bg-slate-50 border border-slate-100">
-                    <p class="text-[10px] text-slate-400 uppercase font-semibold">SMA/SMK</p>
-                    <p class="text-sm font-bold text-slate-800">{{ $jenjangKonsolidasi['SMA_SMK'] }} siswa</p>
+                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 font-semibold">
+                        <span class="w-2 h-2 rounded-full bg-violet-500"></span>SMA/SMK
+                    </span>
+                    <span class="text-sm font-bold text-slate-800 num-tabular">{{ $jenjangKonsolidasi['SMA_SMK'] }}</span>
                 </div>
             </div>
         </div>
@@ -324,13 +332,14 @@
             ],
             colors: ['#10b981', '#f43f5e'],
             dataLabels: { enabled: false },
-            stroke: { curve: 'smooth', width: 2 },
+            stroke: { curve: 'monotoneCubic', width: 2.5 },
+            markers: { size: 3.5, strokeWidth: 0, hover: { size: 6 } },
             fill: {
                 type: 'gradient',
                 gradient: {
                     shadeIntensity: 1,
-                    opacityFrom: 0.35,
-                    opacityTo: 0.05,
+                    opacityFrom: 0.3,
+                    opacityTo: 0.04,
                     stops: [0, 95, 100]
                 }
             },
@@ -341,6 +350,7 @@
                 axisTicks: { show: false }
             },
             yaxis: {
+                min: 0,
                 labels: {
                     formatter: function (value) {
                         if (value >= 1000000) return 'Rp ' + (value / 1000000).toFixed(1) + 'jt';
@@ -358,12 +368,8 @@
                     }
                 }
             },
-            grid: { borderColor: isDark ? '#1e293b' : '#f1f5f9' },
-            legend: {
-                position: 'top',
-                horizontalAlign: 'right',
-                labels: { colors: isDark ? '#cbd5e1' : '#475569' }
-            }
+            grid: { borderColor: isDark ? '#1e293b' : '#f1f5f9', strokeDashArray: 4 },
+            legend: { show: false }
         };
 
         const cashflowEl = document.querySelector("#chart-konsolidasi-cashflow");
@@ -377,7 +383,7 @@
         const jenjangOptions = {
             chart: {
                 type: 'donut',
-                height: 240,
+                height: 215,
                 fontFamily: 'Inter, system-ui, sans-serif',
                 background: 'transparent'
             },
@@ -392,17 +398,13 @@
             ],
             labels: ['TK', 'SD', 'SMP', 'SMA / SMK'],
             colors: ['#fbbf24', '#3b82f6', '#10b981', '#8b5cf6'],
-            legend: {
-                position: 'bottom',
-                fontSize: '11px',
-                labels: { colors: isDark ? '#cbd5e1' : '#475569' }
-            },
-            dataLabels: { enabled: true },
+            legend: { show: false },
+            dataLabels: { enabled: true, dropShadow: { enabled: false } },
             stroke: { width: 2, colors: [isDark ? '#0f172a' : '#ffffff'] },
             plotOptions: {
                 pie: {
                     donut: {
-                        size: '65%',
+                        size: '68%',
                         labels: {
                             show: true,
                             total: {

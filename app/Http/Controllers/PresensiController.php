@@ -458,7 +458,7 @@ class PresensiController extends Controller
         if (! $isGuru) {
             $rekapRows = (clone $query)
                 ->select(['id', 'guru_id', 'tanggal', 'jam_datang', 'jam_pulang', 'status_validasi', 'is_manual_override'])
-                ->with('guru:id,nama,kualifikasi')
+                ->with('guru:id,nama,jenjang')
                 ->get();
 
             $rekapBulananGuru = $rekapRows
@@ -474,7 +474,7 @@ class PresensiController extends Controller
                             return [
                                 'guru_id' => $guruItems->first()?->guru_id,
                                 'nama' => $guru?->nama ?? 'Guru',
-                                'kualifikasi' => $guru?->kualifikasi,
+                                'kualifikasi' => $guru?->jenjang,
                                 'valid' => $guruItems->where('validitas', 'valid')->count(),
                                 'tidak_valid' => $guruItems->where('validitas', 'tidak_valid')->count(),
                                 'total' => $guruItems->count(),
