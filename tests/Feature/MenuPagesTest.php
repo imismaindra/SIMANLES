@@ -14,7 +14,11 @@ class MenuPagesTest extends TestCase
 
     public function test_dashboard_page_loads_successfully(): void
     {
-        $response = $this->get('/dashboard');
+        $pusatResponse = $this->get('/dashboard');
+        $pusatResponse->assertStatus(200);
+        $pusatResponse->assertSee('Dashboard Konsolidasi');
+
+        $response = $this->get('/dashboard?cabang_id=cab-ponokawan');
 
         $response->assertStatus(200);
         $response->assertSee('Dashboard Operasional');

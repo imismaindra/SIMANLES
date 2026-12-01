@@ -21,7 +21,11 @@ class AdminDashboardTest extends TestCase
      */
     public function test_admin_dashboard_renders_successfully(): void
     {
-        $response = $this->get('/');
+        $pusatResponse = $this->get('/');
+        $pusatResponse->assertStatus(200);
+        $pusatResponse->assertSee('Dashboard Konsolidasi');
+
+        $response = $this->get('/?cabang_id=cab-ponokawan');
 
         $response->assertStatus(200);
         $response->assertSee('Sang Siroju Lillah');
