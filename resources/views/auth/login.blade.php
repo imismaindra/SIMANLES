@@ -173,7 +173,7 @@
                             </svg>
                             <input type="text" name="identifier" id="identifier" value="{{ old('identifier', 'admin@lespintar.id') }}" required
                                 autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
-                                placeholder="lppm_user"
+                                placeholder="Email atau NIP (mis. nip3101@lespintar.id / NIP-3101)"
                                 class="w-full bg-transparent border-none text-slate-900 dark:text-slate-100 text-xs sm:text-[13px] font-medium focus:outline-none placeholder:text-slate-400">
                         </div>
                     </div>
@@ -191,7 +191,7 @@
                             </svg>
                             <input type="password" name="password" id="password" value="admin123" required
                                 autocomplete="current-password"
-                                placeholder="••••••••"
+                                placeholder="Contoh guru: 1995-05-14"
                                 class="w-full bg-transparent border-none text-slate-900 dark:text-slate-100 text-xs sm:text-[13px] font-medium focus:outline-none placeholder:text-slate-400 pr-2">
                             <!-- Eye Toggle Button -->
                             <button type="button" onclick="togglePasswordVisibility()"
@@ -205,6 +205,9 @@
                                 </svg>
                             </button>
                         </div>
+                        <p class="mt-1.5 text-[10.5px] text-slate-500 leading-snug">
+                            Akun guru gunakan tanggal lahir format <strong class="text-slate-700">Tahun-Bulan-Tanggal</strong> (contoh: <code class="font-mono text-blue-800 bg-blue-50 px-1 py-0.5 rounded">1995-05-14</code>).
+                        </p>
                     </div>
 
                     <!-- Hidden Remember Field -->

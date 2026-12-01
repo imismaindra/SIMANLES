@@ -170,13 +170,17 @@ class DummySimulationSeeder extends Seeder
                     $num = ($cabIndex + 1).str_pad((string) ($gIndex + 1), 2, '0', STR_PAD_LEFT);
                     $email = "guru{$num}".self::EMAIL_DOMAIN;
                     $namaGuru = $gTpl['nama'].($cabIndex > 0 ? ' '.chr(65 + $cabIndex).'.' : '');
+                    $nip = 'NIP-'.$cfg['kode'].'-'.str_pad((string) ($gIndex + 1), 2, '0', STR_PAD_LEFT);
+                    $tglLahir = '199'.($gIndex % 6).'-0'.(($gIndex % 9) + 1).'-1'.($gIndex % 9);
 
                     $guruUser = User::create([
                         'name' => $namaGuru,
                         'email' => $email,
-                        'password' => Hash::make('guru123'),
+                        'password' => Hash::make($tglLahir),
                         'role' => 'guru',
                         'cabang_id' => $cabang->id,
+                        'no_pegawai' => $nip,
+                        'tanggal_lahir' => $tglLahir,
                         'is_active' => true,
                     ]);
 
@@ -186,8 +190,8 @@ class DummySimulationSeeder extends Seeder
                         'nama' => $namaGuru,
                         'email' => $email,
                         'no_telp' => '081234'.$num.'0',
-                        'no_pegawai' => 'NIP-'.$cfg['kode'].'-'.str_pad((string) ($gIndex + 1), 2, '0', STR_PAD_LEFT),
-                        'tanggal_lahir' => '199'.($gIndex % 6).'-0'.(($gIndex % 9) + 1).'-1'.($gIndex % 9),
+                        'no_pegawai' => $nip,
+                        'tanggal_lahir' => $tglLahir,
                         'alamat' => $cfg['alamat'],
                         'jenjang' => $gTpl['jenjang'],
                         'is_active' => true,

@@ -72,15 +72,24 @@ class AuthController extends Controller
         ]);
 
         $identifier = trim($validated['identifier']);
-        $password = $validated['password'];
+        $normalizedIdentifier = strtolower($identifier);
+        $password = trim($validated['password']);
 
-        $user = User::where('email', $identifier)
-            ->orWhere('no_pegawai', $identifier)
+        $user = User::whereRaw('LOWER(email) = ?', [$normalizedIdentifier])
+            ->orWhereRaw('LOWER(no_pegawai) = ?', [$normalizedIdentifier])
             ->first();
+
+        if (! $user) {
+            $guru = \App\Models\Guru::with('user')
+                ->whereRaw('LOWER(email) = ?', [$normalizedIdentifier])
+                ->orWhereRaw('LOWER(no_pegawai) = ?', [$normalizedIdentifier])
+                ->first();
+            $user = $guru?->user;
+        }
 
         // Fallback demo aliases for smooth evaluation
         if (! $user) {
-            $normalized = strtolower($identifier);
+            $normalized = $normalizedIdentifier;
             if (in_array($normalized, ['divani@lespintar.id', 'nip-pnk-001', 'divani', 'budivani', 'bu divani'], true)) {
                 $user = User::where('email', 'nip3101@lespintar.id')
                     ->orWhere('no_pegawai', 'NIP-3101')
