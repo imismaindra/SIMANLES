@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\RoleMiddleware;
+use App\Models\Guru;
 use App\Models\User;
 use App\Services\AuditService;
 use Illuminate\Contracts\View\View;
@@ -80,7 +81,7 @@ class AuthController extends Controller
             ->first();
 
         if (! $user) {
-            $guru = \App\Models\Guru::with('user')
+            $guru = Guru::with('user')
                 ->whereRaw('LOWER(email) = ?', [$normalizedIdentifier])
                 ->orWhereRaw('LOWER(no_pegawai) = ?', [$normalizedIdentifier])
                 ->first();
