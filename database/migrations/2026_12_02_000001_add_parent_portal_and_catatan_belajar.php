@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -11,6 +12,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check');
+        }
+
         Schema::table('users', function (Blueprint $table) {
             $table->string('role', 20)->default('cabang')->change();
         });
@@ -24,10 +29,13 @@ return new class extends Migration
         });
 
         Schema::create('catatan_belajar', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('siswa_id')->constrained('siswa')->cascadeOnDelete();
-            $table->foreignUuid('guru_id')->constrained('guru')->cascadeOnDelete();
-            $table->foreignUuid('cabang_id')->constrained('cabang')->cascadeOnDelete();
+            $table->string('id', 36)->primary();
+            $table->string('siswa_id', 36);
+            $table->string('guru_id', 36);
+            $table->string('cabang_id', 36);
+            $table->foreign('siswa_id')->references('id')->on('siswa')->cascadeOnDelete();
+            $table->foreign('guru_id')->references('id')->on('guru')->cascadeOnDelete();
+            $table->foreign('cabang_id')->references('id')->on('cabang')->cascadeOnDelete();
             $table->date('tanggal');
             $table->string('materi', 150)->nullable();
             $table->text('catatan');

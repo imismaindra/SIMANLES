@@ -12,10 +12,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('jadwal', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('guru_id')->constrained('guru')->cascadeOnDelete();
-            $table->foreignUuid('siswa_id')->nullable()->constrained('siswa')->cascadeOnDelete();
-            $table->foreignUuid('cabang_id')->constrained('cabang')->cascadeOnDelete();
+            $table->string('id', 36)->primary();
+            $table->string('guru_id', 36);
+            $table->string('siswa_id', 36)->nullable();
+            $table->string('cabang_id', 36);
+            $table->foreign('guru_id')->references('id')->on('guru')->cascadeOnDelete();
+            $table->foreign('siswa_id')->references('id')->on('siswa')->cascadeOnDelete();
+            $table->foreign('cabang_id')->references('id')->on('cabang')->cascadeOnDelete();
             $table->enum('hari', ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']);
             $table->time('jam_mulai');
             $table->time('jam_selesai');

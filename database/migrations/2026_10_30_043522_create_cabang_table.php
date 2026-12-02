@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('cabang', function (Blueprint $table) {
-            $table->uuid('id')->primary();
+            $table->string('id', 36)->primary();
             $table->string('kode', 20)->unique();
             $table->string('nama', 150);
             $table->text('alamat');

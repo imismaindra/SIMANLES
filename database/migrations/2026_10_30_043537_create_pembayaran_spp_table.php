@@ -12,9 +12,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('pembayaran_spp', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('siswa_id')->constrained('siswa')->cascadeOnDelete();
-            $table->foreignUuid('cabang_id')->constrained('cabang')->cascadeOnDelete();
+            $table->string('id', 36)->primary();
+            $table->string('siswa_id', 36);
+            $table->string('cabang_id', 36);
+            $table->foreign('siswa_id')->references('id')->on('siswa')->cascadeOnDelete();
+            $table->foreign('cabang_id')->references('id')->on('cabang')->cascadeOnDelete();
             $table->unsignedTinyInteger('bulan');
             $table->unsignedSmallInteger('tahun');
             $table->decimal('nominal', 12, 2);

@@ -40,6 +40,7 @@ class GuruService
                 ->where('status', 'aktif')
                 ->whereNull('deleted_at')
                 ->lockForUpdate()
+                ->pluck('id')
                 ->count();
 
             if ($currentActiveCount >= 6) {
@@ -133,6 +134,7 @@ class GuruService
                     ->where('status', 'aktif')
                     ->whereNull('deleted_at')
                     ->lockForUpdate()
+                    ->pluck('id')
                     ->count();
 
                 $slots[$g->id] = $activeCount;

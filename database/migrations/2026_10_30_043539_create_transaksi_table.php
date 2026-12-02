@@ -12,8 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('transaksi', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('cabang_id')->constrained('cabang')->cascadeOnDelete();
+            $table->string('id', 36)->primary();
+            $table->string('cabang_id', 36);
+            $table->foreign('cabang_id')->references('id')->on('cabang')->cascadeOnDelete();
             $table->enum('tipe', ['masuk', 'keluar']);
             $table->string('kategori', 80);
             $table->decimal('nominal', 12, 2);
