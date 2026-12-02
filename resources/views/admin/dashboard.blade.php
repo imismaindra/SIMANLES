@@ -276,9 +276,13 @@
             </section>
         @endif
 
-        <!-- Main Grid: 8 Cols Main Content + 4 Cols Rail -->
+        <!-- Main Grid: 8 Cols Main Content + 4 Cols Rail (atau 3 Cols penuh untuk role Cabang) -->
+        @php
+            $isCabangDashboard = (auth()->user()?->role ?? $viewRole ?? '') === 'cabang';
+        @endphp
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
 
+            @if(! $isCabangDashboard)
             <!-- LEFT COLUMN (8 COLS): Monitoring Kuota Guru & Jadwal Mengajar -->
             <div class="lg:col-span-8 space-y-3 sm:space-y-4">
 
@@ -504,9 +508,10 @@
                 @endif
 
             </div>
+            @endif
 
-            <!-- RIGHT COLUMN (4 COLS): QR Presensi Dinamis, Kas & Kwitansi Resmi -->
-            <div class="lg:col-span-4 space-y-3 sm:space-y-4">
+            <!-- RIGHT COLUMN (4 COLS atau 3-Col Grid untuk Cabang): QR Presensi Dinamis, Kas & Kwitansi Resmi -->
+            <div class="{{ $isCabangDashboard ? 'lg:col-span-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 items-start' : 'lg:col-span-4 space-y-3 sm:space-y-4' }}">
 
                 <!-- Card 1: Live Sesi QR Presensi Guru Cabang (Token 15-30 detik) -->
                 <section class="bg-gradient-to-br from-[#091534] via-[#0f2557] to-[#173982] text-white rounded-xl p-3 sm:p-3.5 shadow-lg shadow-blue-950/30 relative overflow-hidden">
