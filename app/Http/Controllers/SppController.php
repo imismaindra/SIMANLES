@@ -53,7 +53,7 @@ class SppController extends Controller
 
         $sppList = $query->latest('id')->paginate(15)->withQueryString();
 
-        // Statistik Periode Ini
+        // Statistik Periode Ini (1 query agregat)
         $baseStatQuery = PembayaranSpp::where('bulan', $selectedBulan)
             ->where('tahun', $selectedTahun);
 
@@ -63,12 +63,20 @@ class SppController extends Controller
             $baseStatQuery->where('cabang_id', $cabangId);
         }
 
-        $totalTagihan = (clone $baseStatQuery)->count();
-        $totalLunasCount = (clone $baseStatQuery)->where('status', 'lunas')->count();
-        $totalBelumBayarCount = (clone $baseStatQuery)->where('status', 'belum_bayar')->count();
+        $statAgg = $baseStatQuery->selectRaw("
+            COUNT(*) as total_tagihan,
+            COALESCE(SUM(CASE WHEN status = 'lunas' THEN 1 ELSE 0 END), 0) as total_lunas_count,
+            COALESCE(SUM(CASE WHEN status = 'belum_bayar' THEN 1 ELSE 0 END), 0) as total_belum_bayar_count,
+            COALESCE(SUM(CASE WHEN status = 'lunas' THEN nominal ELSE 0 END), 0) as nominal_lunas,
+            COALESCE(SUM(CASE WHEN status = 'belum_bayar' THEN nominal ELSE 0 END), 0) as nominal_belum_bayar
+        ")->first();
 
-        $nominalLunas = (float) (clone $baseStatQuery)->where('status', 'lunas')->sum('nominal');
-        $nominalBelumBayar = (float) (clone $baseStatQuery)->where('status', 'belum_bayar')->sum('nominal');
+        $totalTagihan = (int) ($statAgg?->total_tagihan ?? 0);
+        $totalLunasCount = (int) ($statAgg?->total_lunas_count ?? 0);
+        $totalBelumBayarCount = (int) ($statAgg?->total_belum_bayar_count ?? 0);
+
+        $nominalLunas = (float) ($statAgg?->nominal_lunas ?? 0);
+        $nominalBelumBayar = (float) ($statAgg?->nominal_belum_bayar ?? 0);
         $nominalTotal = $nominalLunas + $nominalBelumBayar;
 
         $persentaseLunas = $nominalTotal > 0 ? round(($nominalLunas / $nominalTotal) * 100, 1) : 0;

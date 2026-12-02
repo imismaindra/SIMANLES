@@ -57,6 +57,10 @@ class User extends Authenticatable
         ];
     }
 
+    protected ?Guru $resolvedGuruCache = null;
+
+    protected bool $guruResolved = false;
+
     /**
      * URL Foto Profil pengguna.
      */
@@ -66,13 +70,7 @@ class User extends Authenticatable
             return asset('storage/'.$this->foto);
         }
 
-        $guru = $this->guru;
-        if (! $guru && ($this->no_pegawai || $this->email)) {
-            $guru = Guru::where('user_id', $this->id)
-                ->orWhere('no_pegawai', $this->no_pegawai)
-                ->orWhere('email', $this->email)
-                ->first();
-        }
+        $guru = $this->resolveGuru();
 
         if ($guru && ! empty($guru->foto)) {
             return asset('storage/'.$guru->foto);
@@ -102,18 +100,32 @@ class User extends Authenticatable
      */
     public function resolveGuru(): ?Guru
     {
-        if ($this->guru) {
+        if ($this->relationLoaded('guru') && $this->guru) {
             return $this->guru;
+        }
+
+        if ($this->guruResolved) {
+            return $this->resolvedGuruCache;
+        }
+
+        $this->guruResolved = true;
+
+        if ($this->guru) {
+            $this->resolvedGuruCache = $this->guru;
+
+            return $this->resolvedGuruCache;
         }
 
         if ($this->role !== 'guru' && ! $this->no_pegawai && ! $this->email) {
             return null;
         }
 
-        return Guru::where('user_id', $this->id)
+        $this->resolvedGuruCache = Guru::where('user_id', $this->id)
             ->when($this->no_pegawai, fn ($q) => $q->orWhere('no_pegawai', $this->no_pegawai))
             ->when($this->email, fn ($q) => $q->orWhere('email', $this->email))
             ->first();
+
+        return $this->resolvedGuruCache;
     }
 
     /**

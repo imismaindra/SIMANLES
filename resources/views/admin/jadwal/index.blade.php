@@ -147,7 +147,7 @@
                     <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
                         <div class="flex items-center gap-3 min-w-0">
                             @php
-                                $cardFotoUrl = $guru?->foto_url ?? ($guru?->user?->foto_url ?? ($isGuru ? auth()->user()?->foto_url : null));
+                                $cardFotoUrl = $guru?->foto_url ?? ($isGuru ? auth()->user()?->foto_url : null);
                             @endphp
                             @if($cardFotoUrl)
                                 <div class="relative overflow-hidden w-11 h-11 rounded-xl shrink-0 border border-slate-200 dark:border-slate-700 shadow-xs bg-slate-200 dark:bg-slate-800">

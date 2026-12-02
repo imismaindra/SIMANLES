@@ -43,7 +43,15 @@ class CabangContextService
             }
         }
 
-        $cabangs = Cabang::withCount(['siswa' => fn ($q) => $q->where('status', 'aktif')])->get();
+        $cacheAttrKey = 'simanles.cabang_context.'.($user?->id ?? 'guest').'.'.$viewRole.'.'.$selectedCabangParam;
+        if ($req->attributes->has($cacheAttrKey)) {
+            return $req->attributes->get($cacheAttrKey);
+        }
+
+        $cabangs = Cabang::withCount([
+            'siswa' => fn ($q) => $q->where('status', 'aktif'),
+            'guru',
+        ])->get();
 
         if ($cabangs->isEmpty()) {
             $fallback = [
@@ -59,12 +67,15 @@ class CabangContextService
                 'utilisasi_slot' => 97.2,
             ];
 
-            return [
+            $result = [
                 'viewRole' => $viewRole,
                 'daftarCabang' => [$fallback],
                 'currentCabang' => $fallback,
                 'cabangId' => 'cab-ponokawan',
             ];
+            $req->attributes->set($cacheAttrKey, $result);
+
+            return $result;
         }
 
         $matched = $cabangs->first(fn ($c) => $c->kode === $selectedCabangParam || $c->id === $selectedCabangParam)
@@ -73,14 +84,30 @@ class CabangContextService
 
         $cabangId = $matched->id;
 
-        $daftarCabang = $cabangs->map(function ($c) {
-            $guruCount = $c->guru()->count();
-            $siswaCount = $c->siswa_count;
+        $kasSums = Transaksi::query()
+            ->selectRaw('cabang_id, tipe, SUM(nominal) as total')
+            ->groupBy('cabang_id', 'tipe')
+            ->get();
+
+        $kasByCabang = [];
+        foreach ($kasSums as $row) {
+            $kasByCabang[$row->cabang_id][$row->tipe] = (float) $row->total;
+        }
+
+        $pimpinanByCabang = User::query()
+            ->where('role', 'cabang')
+            ->whereNotNull('cabang_id')
+            ->get(['id', 'name', 'cabang_id'])
+            ->keyBy('cabang_id');
+
+        $daftarCabang = $cabangs->map(function ($c) use ($kasByCabang, $pimpinanByCabang) {
+            $guruCount = (int) $c->guru_count;
+            $siswaCount = (int) $c->siswa_count;
             $slotTotal = max(1, $guruCount * 6);
             $utilisasi = round(($siswaCount / $slotTotal) * 100, 1);
-            $kasMasuk = (float) Transaksi::where('cabang_id', $c->id)->where('tipe', 'masuk')->sum('nominal');
-            $kasKeluar = (float) Transaksi::where('cabang_id', $c->id)->where('tipe', 'keluar')->sum('nominal');
-            $pimpinanUser = User::where('cabang_id', $c->id)->where('role', 'cabang')->first();
+            $kasMasuk = $kasByCabang[$c->id]['masuk'] ?? 0.0;
+            $kasKeluar = $kasByCabang[$c->id]['keluar'] ?? 0.0;
+            $pimpinanUser = $pimpinanByCabang->get($c->id);
 
             return [
                 'id' => $c->id,
@@ -98,11 +125,14 @@ class CabangContextService
 
         $currentCabang = collect($daftarCabang)->firstWhere('id', $cabangId) ?? $daftarCabang[0];
 
-        return [
+        $result = [
             'viewRole' => $viewRole,
             'daftarCabang' => $daftarCabang,
             'currentCabang' => $currentCabang,
             'cabangId' => $cabangId,
         ];
+        $req->attributes->set($cacheAttrKey, $result);
+
+        return $result;
     }
 }

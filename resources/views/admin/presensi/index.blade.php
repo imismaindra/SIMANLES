@@ -747,6 +747,7 @@
     let lastLatestScanTime = null;
 
     async function pollLiveData() {
+        if (document.hidden) return;
         try {
             const resp = await fetch('{{ route('web.presensi.live-data', ['cabang_id' => $currentCabang['id']]) }}', {
                 headers: { 'Accept': 'application/json' }

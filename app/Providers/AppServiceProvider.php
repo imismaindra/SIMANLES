@@ -22,18 +22,24 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         View::composer(['layouts.admin', 'admin.*'], function ($view) {
-            $contextService = app(CabangContextService::class);
-            $context = $contextService->getContext();
-
             $data = $view->getData();
+            $needsCurrentCabang = ! array_key_exists('currentCabang', $data);
+            $needsDaftarCabang = ! array_key_exists('daftarCabang', $data);
+            $needsViewRole = ! array_key_exists('viewRole', $data);
 
-            if (! array_key_exists('currentCabang', $data)) {
+            if (! $needsCurrentCabang && ! $needsDaftarCabang && ! $needsViewRole) {
+                return;
+            }
+
+            $context = app(CabangContextService::class)->getContext();
+
+            if ($needsCurrentCabang) {
                 $view->with('currentCabang', $context['currentCabang']);
             }
-            if (! array_key_exists('daftarCabang', $data)) {
+            if ($needsDaftarCabang) {
                 $view->with('daftarCabang', $context['daftarCabang']);
             }
-            if (! array_key_exists('viewRole', $data)) {
+            if ($needsViewRole) {
                 $view->with('viewRole', $context['viewRole']);
             }
         });

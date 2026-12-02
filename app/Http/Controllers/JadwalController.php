@@ -35,6 +35,8 @@ class JadwalController extends Controller
 
         $query = Jadwal::with([
             'guru.siswa' => fn ($q) => $q->where('status', 'aktif')->orderBy('nama', 'asc'),
+            'guru.guruJenjang',
+            'guru.user:id,foto,no_pegawai,email',
             'siswa',
             'cabang',
         ]);
@@ -72,7 +74,13 @@ class JadwalController extends Controller
                     'jam_selesai' => '14:30:00',
                 ]);
             }
-            $allJadwal = Jadwal::with(['guru.siswa' => fn ($q) => $q->where('status', 'aktif')->orderBy('nama', 'asc'), 'siswa', 'cabang'])
+            $allJadwal = Jadwal::with([
+                'guru.siswa' => fn ($q) => $q->where('status', 'aktif')->orderBy('nama', 'asc'),
+                'guru.guruJenjang',
+                'guru.user:id,foto,no_pegawai,email',
+                'siswa',
+                'cabang',
+            ])
                 ->where('guru_id', $loggedGuru->id)
                 ->orderBy('jam_mulai', 'asc')
                 ->get();
@@ -80,7 +88,7 @@ class JadwalController extends Controller
         }
 
         // Daftar Guru & Siswa untuk form tambah jadwal & alokasi siswa
-        $daftarGuru = Guru::with(['siswa' => fn ($q) => $q->where('status', 'aktif')])
+        $daftarGuru = Guru::with(['siswa' => fn ($q) => $q->where('status', 'aktif'), 'guruJenjang'])
             ->where('is_active', true)
             ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
             ->orderBy('nama', 'asc')
@@ -103,7 +111,9 @@ class JadwalController extends Controller
                 ->get()
             : collect();
 
-        $daftarSiswa = Siswa::where('cabang_id', $cabangId)
+        $daftarSiswa = Siswa::query()
+            ->select(['id', 'cabang_id', 'nama', 'jenjang', 'kelas', 'guru_id', 'status'])
+            ->where('cabang_id', $cabangId)
             ->where('status', 'aktif')
             ->orderBy('nama', 'asc')
             ->get();
@@ -114,9 +124,12 @@ class JadwalController extends Controller
             : $jadwalPerGuru->sum(fn ($j) => $j->guru ? $j->guru->siswa->where('status', 'aktif')->count() : ($j->siswa ? 1 : 0));
         $currentCabang = $context['currentCabang'];
 
+        $today = now()->toDateString();
+        $tomorrow = now()->copy()->addDay()->toDateString();
         $todayNotes = ($isGuru && $loggedGuru)
             ? CatatanBelajar::where('guru_id', $loggedGuru->id)
-                ->whereDate('tanggal', now()->toDateString())
+                ->where('tanggal', '>=', $today)
+                ->where('tanggal', '<', $tomorrow)
                 ->get()
                 ->keyBy('siswa_id')
             : collect();

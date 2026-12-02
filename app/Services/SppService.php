@@ -8,6 +8,7 @@ use App\Models\Siswa;
 use App\Models\TarifSpp;
 use App\Models\Transaksi;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class SppService
 {
@@ -19,41 +20,54 @@ class SppService
      */
     public function generateMonthlyBilling(int $bulan, int $tahun, ?string $cabangId = null): array
     {
-        $query = Siswa::where('status', 'aktif')->whereNull('deleted_at');
+        $existingSiswaIds = PembayaranSpp::query()
+            ->where('bulan', $bulan)
+            ->where('tahun', $tahun)
+            ->when($cabangId, fn ($q) => $q->where('cabang_id', $cabangId))
+            ->pluck('siswa_id')
+            ->flip()
+            ->all();
+
+        $query = Siswa::query()
+            ->select(['id', 'cabang_id', 'jenjang', 'kelas'])
+            ->where('status', 'aktif')
+            ->whereNull('deleted_at');
         if ($cabangId) {
             $query->where('cabang_id', $cabangId);
         }
 
-        $students = $query->get();
         $created = 0;
         $skipped = 0;
+        $now = now();
 
-        foreach ($students as $siswa) {
-            // Cek idempotensi
-            $existing = PembayaranSpp::where('siswa_id', $siswa->id)
-                ->where('bulan', $bulan)
-                ->where('tahun', $tahun)
-                ->exists();
+        $query->orderBy('id')->chunk(500, function ($students) use ($existingSiswaIds, $bulan, $tahun, $now, &$created, &$skipped): void {
+            $rowsToInsert = [];
 
-            if ($existing) {
-                $skipped++;
+            foreach ($students as $siswa) {
+                if (isset($existingSiswaIds[$siswa->id])) {
+                    $skipped++;
 
-                continue;
+                    continue;
+                }
+
+                $rowsToInsert[] = [
+                    'id' => (string) Str::uuid(),
+                    'siswa_id' => $siswa->id,
+                    'cabang_id' => $siswa->cabang_id,
+                    'bulan' => $bulan,
+                    'tahun' => $tahun,
+                    'nominal' => TarifSpp::getRate($siswa->jenjang, $siswa->kelas),
+                    'status' => 'belum_bayar',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+                $created++;
             }
 
-            $nominal = TarifSpp::getRate($siswa->jenjang, $siswa->kelas);
-
-            PembayaranSpp::create([
-                'siswa_id' => $siswa->id,
-                'cabang_id' => $siswa->cabang_id,
-                'bulan' => $bulan,
-                'tahun' => $tahun,
-                'nominal' => $nominal,
-                'status' => 'belum_bayar',
-            ]);
-
-            $created++;
-        }
+            if (! empty($rowsToInsert)) {
+                PembayaranSpp::insert($rowsToInsert);
+            }
+        });
 
         return [
             'created' => $created,

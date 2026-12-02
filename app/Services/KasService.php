@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Transaksi;
+use Illuminate\Support\Carbon;
 
 class KasService
 {
@@ -36,31 +37,45 @@ class KasService
      */
     public function getRekapLabaRugi(string $cabangId, ?int $bulan = null, ?int $tahun = null): array
     {
-        $query = Transaksi::where('cabang_id', $cabangId);
+        $query = Transaksi::query()->where('cabang_id', $cabangId);
 
-        if ($tahun) {
-            $query->whereYear('tanggal', $tahun);
-        }
-        if ($bulan) {
+        if ($tahun && $bulan) {
+            $start = Carbon::create($tahun, $bulan, 1)->startOfMonth();
+            $nextStart = (clone $start)->addMonth();
+            $query->where('tanggal', '>=', $start->toDateString())
+                ->where('tanggal', '<', $nextStart->toDateString());
+        } elseif ($tahun) {
+            $query->where('tanggal', '>=', "{$tahun}-01-01")
+                ->where('tanggal', '<', ($tahun + 1).'-01-01');
+        } elseif ($bulan) {
             $query->whereMonth('tanggal', $bulan);
         }
 
-        $transactions = $query->get();
+        $grouped = $query
+            ->selectRaw('tipe, kategori, SUM(nominal) as total')
+            ->groupBy('tipe', 'kategori')
+            ->get();
 
-        $totalMasuk = (float) $transactions->where('tipe', 'masuk')->sum('nominal');
-        $totalKeluar = (float) $transactions->where('tipe', 'keluar')->sum('nominal');
-        $saldoBersih = $totalMasuk - $totalKeluar;
-
+        $totalMasuk = 0.0;
+        $totalKeluar = 0.0;
         $rincianKategori = [];
-        foreach ($transactions as $t) {
-            $k = $t->kategori;
-            $rincianKategori[$k] = ($rincianKategori[$k] ?? 0.0) + (float) $t->nominal;
+
+        foreach ($grouped as $row) {
+            $amount = (float) $row->total;
+            if ($row->tipe === 'masuk') {
+                $totalMasuk += $amount;
+            } elseif ($row->tipe === 'keluar') {
+                $totalKeluar += $amount;
+            }
+
+            $k = $row->kategori;
+            $rincianKategori[$k] = ($rincianKategori[$k] ?? 0.0) + $amount;
         }
 
         return [
             'total_masuk' => $totalMasuk,
             'total_keluar' => $totalKeluar,
-            'saldo_bersih' => $saldoBersih,
+            'saldo_bersih' => $totalMasuk - $totalKeluar,
             'rincian_kategori' => $rincianKategori,
         ];
     }

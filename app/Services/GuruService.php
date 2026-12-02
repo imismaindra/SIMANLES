@@ -53,7 +53,7 @@ class GuruService
 
             // Pastikan guru memiliki jadwal mengajar default di cabang siswa
             if (! Jadwal::where('guru_id', $guruId)->exists()) {
-                $targetCabangId = $siswa->cabang_id ?? $guru->cabang->first()?->id;
+                $targetCabangId = $siswa->cabang_id ?? $guru->cabang()->value('cabang.id');
                 if ($targetCabangId) {
                     $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
                     foreach ($hariList as $hari) {
@@ -123,23 +123,29 @@ class GuruService
     {
         return DB::transaction(function () use ($cabangId) {
             // Ambil guru yang terafiliasi dengan cabang ini dan berstatus aktif
-            $gurus = Guru::whereHas('cabang', function ($q) use ($cabangId) {
-                $q->where('cabang.id', $cabangId);
-            })->where('is_active', true)->lockForUpdate()->get();
+            $gurus = Guru::with('guruJenjang')
+                ->whereHas('cabang', function ($q) use ($cabangId) {
+                    $q->where('cabang.id', $cabangId);
+                })->where('is_active', true)->lockForUpdate()->get();
 
-            // Peta sisa kuota tiap guru
+            // Peta sisa kuota tiap guru (1 query dengan row lock)
+            $guruIds = $gurus->pluck('id')->all();
+            $activeCountsByGuru = [];
+            if (! empty($guruIds)) {
+                $lockedGuruIds = Siswa::whereIn('guru_id', $guruIds)
+                    ->where('status', 'aktif')
+                    ->whereNull('deleted_at')
+                    ->lockForUpdate()
+                    ->pluck('guru_id')
+                    ->all();
+                $activeCountsByGuru = array_count_values($lockedGuruIds);
+            }
+
             $slots = [];
             $canTeach = [];
 
             foreach ($gurus as $g) {
-                $activeCount = Siswa::where('guru_id', $g->id)
-                    ->where('status', 'aktif')
-                    ->whereNull('deleted_at')
-                    ->lockForUpdate()
-                    ->pluck('id')
-                    ->count();
-
-                $slots[$g->id] = $activeCount;
+                $slots[$g->id] = (int) ($activeCountsByGuru[$g->id] ?? 0);
                 $canTeach[$g->id] = $g->jenjang_list;
             }
 
@@ -154,6 +160,7 @@ class GuruService
             $assignedCount = 0;
             $unassignedCount = 0;
             $assignments = [];
+            $batchUpdatesByGuru = [];
 
             // Urutkan prioritas jenjang: SMA_SMK, SMP, TK, SD
             $jenjangOrder = ['SMA_SMK', 'SMP', 'TK', 'SD'];
@@ -172,7 +179,7 @@ class GuruService
                     $bestGuru = $eligibleGurus->first();
 
                     if ($bestGuru) {
-                        $siswa->update(['guru_id' => $bestGuru->id]);
+                        $batchUpdatesByGuru[$bestGuru->id][] = $siswa->id;
                         $slots[$bestGuru->id]++;
                         $assignedCount++;
 
@@ -188,6 +195,10 @@ class GuruService
                         $unassignedCount++;
                     }
                 }
+            }
+
+            foreach ($batchUpdatesByGuru as $targetGuruId => $siswaIds) {
+                Siswa::whereIn('id', $siswaIds)->update(['guru_id' => $targetGuruId]);
             }
 
             return [

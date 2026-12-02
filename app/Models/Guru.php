@@ -29,6 +29,15 @@ class Guru extends Model
         'is_active',
     ];
 
+    protected ?User $resolvedFallbackUser = null;
+
+    protected bool $fallbackUserResolved = false;
+
+    /**
+     * @var list<string>|null
+     */
+    protected ?array $cachedJenjangList = null;
+
     protected function casts(): array
     {
         return [
@@ -51,13 +60,30 @@ class Guru extends Model
             return asset('storage/'.$this->foto);
         }
 
-        $user = $this->user;
-        if (! $user && ($this->no_pegawai || $this->email)) {
-            $user = User::where('id', $this->user_id)
-                ->orWhere('no_pegawai', $this->no_pegawai)
-                ->orWhere('email', $this->email)
+        $user = $this->relationLoaded('user') ? $this->user : null;
+        if (! $user && $this->user_id) {
+            $user = $this->user;
+        }
+
+        if (! $user && ! $this->fallbackUserResolved && ($this->no_pegawai || $this->email)) {
+            $this->fallbackUserResolved = true;
+            $this->resolvedFallbackUser = User::query()
+                ->select(['id', 'foto', 'no_pegawai', 'email'])
+                ->where(function ($q) {
+                    if ($this->user_id) {
+                        $q->orWhere('id', $this->user_id);
+                    }
+                    if ($this->no_pegawai) {
+                        $q->orWhere('no_pegawai', $this->no_pegawai);
+                    }
+                    if ($this->email) {
+                        $q->orWhere('email', $this->email);
+                    }
+                })
                 ->first();
         }
+
+        $user = $user ?? $this->resolvedFallbackUser;
 
         if ($user && ! empty($user->foto)) {
             return asset('storage/'.$user->foto);
@@ -69,6 +95,11 @@ class Guru extends Model
     public function cabang(): BelongsToMany
     {
         return $this->belongsToMany(Cabang::class, 'guru_cabang', 'guru_id', 'cabang_id');
+    }
+
+    public function guruJenjang(): HasMany
+    {
+        return $this->hasMany(GuruJenjang::class, 'guru_id');
     }
 
     public function siswa(): HasMany
@@ -93,9 +124,20 @@ class Guru extends Model
      */
     public function getJenjangListAttribute(): array
     {
-        $rows = DB::table('guru_jenjang')->where('guru_id', $this->id)->pluck('jenjang')->all();
+        if ($this->relationLoaded('guruJenjang')) {
+            $rows = $this->guruJenjang->pluck('jenjang')->all();
 
-        return ! empty($rows) ? $rows : [$this->jenjang];
+            return ! empty($rows) ? $rows : [$this->jenjang];
+        }
+
+        if ($this->cachedJenjangList !== null) {
+            return $this->cachedJenjangList;
+        }
+
+        $rows = DB::table('guru_jenjang')->where('guru_id', $this->id)->pluck('jenjang')->all();
+        $this->cachedJenjangList = ! empty($rows) ? $rows : [$this->jenjang];
+
+        return $this->cachedJenjangList;
     }
 
     /**
@@ -103,6 +145,17 @@ class Guru extends Model
      */
     public function getActiveStudentsCountAttribute(): int
     {
+        if (array_key_exists('active_students_count', $this->attributes)) {
+            return (int) $this->attributes['active_students_count'];
+        }
+
+        if ($this->relationLoaded('siswa')) {
+            return $this->siswa
+                ->whereNull('deleted_at')
+                ->where('status', 'aktif')
+                ->count();
+        }
+
         return $this->siswa()
             ->whereNull('deleted_at')
             ->where('status', 'aktif')
