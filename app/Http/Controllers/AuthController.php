@@ -7,11 +7,15 @@ use App\Models\Guru;
 use App\Models\Siswa;
 use App\Models\User;
 use App\Services\AuditService;
+use App\Services\GuruService;
 use App\Services\SiswaService;
+use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
@@ -32,39 +36,11 @@ class AuthController extends Controller
             };
         }
 
-        // Demo accounts for academic evaluation
-        $demoAccounts = [
-            [
-                'role' => 'pusat',
-                'title' => 'Admin Pusat',
-                'email' => 'admin@lespintar.id',
-                'nip' => 'NIP-PST-001',
-                'password' => 'admin123',
-                'desc' => 'Akses penuh seluruh cabang, tarif & audit log',
-            ],
-            [
-                'role' => 'cabang',
-                'title' => 'Pimpinan Cabang Ponokawan',
-                'email' => 'cabang.ponokawan@lespintar.id',
-                'nip' => 'NIP-CAB-001',
-                'password' => 'cabang123',
-                'desc' => 'Kelola operasional, siswa, guru & kas cabang',
-            ],
-            [
-                'role' => 'guru',
-                'title' => 'Pengajar / Guru (Bu Divani)',
-                'email' => 'nip3101@lespintar.id',
-                'nip' => 'NIP-3101',
-                'password' => '1995-05-14',
-                'desc' => 'Portal jadwal mengajar & scan presensi mandiri',
-            ],
-        ];
-
-        return view('auth.login', compact('demoAccounts'));
+        return view('auth.login');
     }
 
     /**
-     * Proses otentikasi login pengguna via Email atau NIP / No Pegawai.
+     * Proses otentikasi login pengguna via Email, NIP / No Pegawai, Nama Guru, atau No. HP.
      */
     public function login(Request $request): RedirectResponse
     {
@@ -72,60 +48,23 @@ class AuthController extends Controller
             'identifier' => 'required|string',
             'password' => 'required|string',
         ], [
-            'identifier.required' => 'Email atau NIP/No Pegawai wajib diisi.',
+            'identifier.required' => 'Email, NIP, atau Username wajib diisi.',
             'password.required' => 'Password wajib diisi.',
         ]);
 
         $identifier = trim($validated['identifier']);
-        $normalizedIdentifier = strtolower($identifier);
         $password = trim($validated['password']);
 
-        $user = User::whereRaw('LOWER(email) = ?', [$normalizedIdentifier])
-            ->orWhereRaw('LOWER(no_pegawai) = ?', [$normalizedIdentifier])
-            ->first();
+        $candidates = $this->resolveCandidateUsers($identifier);
+        $user = $candidates->first(fn (User $candidate): bool => $this->verifyPassword($candidate, $password));
 
         if (! $user) {
-            $guru = Guru::with('user')
-                ->whereRaw('LOWER(email) = ?', [$normalizedIdentifier])
-                ->orWhereRaw('LOWER(no_pegawai) = ?', [$normalizedIdentifier])
-                ->first();
-            $user = $guru?->user;
-        }
-
-        // Login Orang Tua via No. HP Ortu (auto-provision akun jika belum ada)
-        if (! $user) {
-            $digits = preg_replace('/[^0-9]/', '', $identifier);
-            if ($digits !== '') {
-                $siswaOrtu = Siswa::where('no_telp_ortu', $identifier)
-                    ->orWhere('no_telp_ortu', $digits)
-                    ->first();
-                if ($siswaOrtu) {
-                    $user = app(SiswaService::class)->ensureParentAccount($siswaOrtu);
-                }
-            }
-        }
-
-        // Fallback demo aliases for smooth evaluation
-        if (! $user) {
-            $normalized = $normalizedIdentifier;
-            if (in_array($normalized, ['divani@lespintar.id', 'nip-pnk-001', 'divani', 'budivani', 'bu divani'], true)) {
-                $user = User::where('email', 'nip3101@lespintar.id')
-                    ->orWhere('no_pegawai', 'NIP-3101')
-                    ->first();
-            } elseif (in_array($normalized, ['admin@lespintar.id', 'nip-pst-001', 'admin'], true)) {
-                $user = User::where('email', 'admin@lespintar.id')->first();
-            } elseif (in_array($normalized, ['cabang.ponokawan@lespintar.id', 'nip-cab-001', 'cabang'], true)) {
-                $user = User::where('email', 'cabang.ponokawan@lespintar.id')->first();
-            }
-        }
-
-        if (! $user || ! Hash::check($password, $user->password)) {
             throw ValidationException::withMessages([
                 'identifier' => 'Email / NIP atau password yang Anda masukkan salah.',
             ]);
         }
 
-        if (! $user->is_active) {
+        if (! $user->is_active || ($user->role === 'guru' && $user->resolveGuru()?->is_active === false)) {
             throw ValidationException::withMessages([
                 'identifier' => 'Akun ini sedang dinonaktifkan. Silakan hubungi Administrator.',
             ]);
@@ -143,6 +82,133 @@ class AuthController extends Controller
         }
 
         return redirect($redirectUrl)->with('success', "Selamat datang di Sistem Informasi Manajemen Les, {$user->name}!");
+    }
+
+    /**
+     * Kumpulkan kandidat akun pengguna berdasarkan email, NIP, nama guru, atau nomor HP.
+     *
+     * @return Collection<int, User>
+     */
+    private function resolveCandidateUsers(string $identifier): Collection
+    {
+        $normalized = strtolower($identifier);
+        $compact = str_replace(['-', ' '], '', $normalized);
+        $digits = preg_replace('/[^0-9]/', '', $identifier) ?? '';
+        $guruService = app(GuruService::class);
+        $candidates = collect();
+
+        $pushUser = function (?User $u) use (&$candidates): void {
+            if ($u && ! $candidates->contains('id', $u->id)) {
+                $candidates->push($u);
+            }
+        };
+
+        // 1. Exact email / NIP match pada tabel users
+        User::whereRaw('LOWER(email) = ?', [$normalized])
+            ->orWhereRaw('LOWER(no_pegawai) = ?', [$normalized])
+            ->get()
+            ->each($pushUser);
+
+        // 2. Exact email / NIP match pada tabel guru (auto-provision User bila belum tertaut)
+        Guru::with('user')
+            ->whereRaw('LOWER(email) = ?', [$normalized])
+            ->orWhereRaw('LOWER(no_pegawai) = ?', [$normalized])
+            ->get()
+            ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
+
+        // 3. NIP tanpa tanda hubung / spasi (mis. nip3102 -> NIP-3102)
+        if ($compact !== '') {
+            User::whereNotNull('no_pegawai')
+                ->whereRaw("REPLACE(REPLACE(LOWER(no_pegawai), '-', ''), ' ', '') = ?", [$compact])
+                ->get()
+                ->each($pushUser);
+
+            Guru::with('user')
+                ->whereNotNull('no_pegawai')
+                ->whereRaw("REPLACE(REPLACE(LOWER(no_pegawai), '-', ''), ' ', '') = ?", [$compact])
+                ->get()
+                ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
+        }
+
+        // 4. Local-part email untuk akun guru/user tanpa domain (mis. nip3102 -> nip3102@...)
+        if (preg_match('/^[a-z0-9.+-]+$/', $normalized) === 1) {
+            User::whereRaw('LOWER(email) LIKE ?', [$normalized.'@%'])
+                ->get()
+                ->each($pushUser);
+        }
+
+        // 5. Nomor HP Guru
+        if ($digits !== '' && ! str_contains($identifier, '@')) {
+            Guru::with('user')
+                ->where('no_telp', $identifier)
+                ->orWhere('no_telp', $digits)
+                ->get()
+                ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
+        }
+
+        // 6. Nama Guru (mis. "Bu Nida", "Nida", "bu nida")
+        $nameVariants = array_values(array_unique([
+            $normalized,
+            'bu '.$normalized,
+            'ibu '.$normalized,
+            'pak '.$normalized,
+            'bpk '.$normalized,
+            'ustadz '.$normalized,
+            'ustadzah '.$normalized,
+        ]));
+
+        User::where('role', 'guru')
+            ->where(function ($q) use ($nameVariants, $compact) {
+                $q->whereIn(DB::raw('LOWER(name)'), $nameVariants)
+                    ->orWhereRaw("REPLACE(LOWER(name), ' ', '') = ?", [$compact]);
+            })
+            ->get()
+            ->each($pushUser);
+
+        Guru::with('user')
+            ->whereIn(DB::raw('LOWER(nama)'), $nameVariants)
+            ->orWhereRaw("REPLACE(LOWER(nama), ' ', '') = ?", [$compact])
+            ->get()
+            ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
+
+        // 7. Login Orang Tua via No. HP Ortu (auto-provision akun jika belum ada)
+        if ($candidates->isEmpty() && $digits !== '' && ! str_contains($identifier, '@')) {
+            $siswaOrtu = Siswa::where('no_telp_ortu', $identifier)
+                ->orWhere('no_telp_ortu', $digits)
+                ->first();
+            if ($siswaOrtu) {
+                $pushUser(app(SiswaService::class)->ensureParentAccount($siswaOrtu));
+            }
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * Verifikasi password pengguna termasuk format tanggal alternatif (DD-MM-YYYY, DD/MM/YYYY) untuk guru & ortu.
+     */
+    private function verifyPassword(User $user, string $password): bool
+    {
+        if (Hash::check($password, $user->password)) {
+            return true;
+        }
+
+        if (! in_array($user->role, ['guru', 'ortu'], true)) {
+            return false;
+        }
+
+        foreach (['d-m-Y', 'd/m/Y', 'Y/m/d', 'Ymd'] as $fmt) {
+            try {
+                $parsed = Carbon::createFromFormat('!'.$fmt, $password);
+                if ($parsed && $parsed->format($fmt) === $password && Hash::check($parsed->format('Y-m-d'), $user->password)) {
+                    return true;
+                }
+            } catch (Throwable) {
+                // Abaikan format tanggal yang tidak cocok
+            }
+        }
+
+        return false;
     }
 
     /**

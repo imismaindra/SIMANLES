@@ -34,8 +34,11 @@ class CabangContextService
                 $viewRole = 'cabang';
             } elseif ($user->role === 'guru') {
                 $viewRole = 'guru';
-                if ($user->cabang_id && ! $req->filled('cabang_id')) {
-                    $selectedCabangParam = $user->cabang_id;
+                if (! $req->filled('cabang_id')) {
+                    $guruCabangId = $user->cabang_id ?: $user->resolveGuru()?->cabang()->value('cabang.id');
+                    if ($guruCabangId) {
+                        $selectedCabangParam = $guruCabangId;
+                    }
                 }
             }
         }

@@ -171,9 +171,9 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                                     d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                             </svg>
-                            <input type="text" name="identifier" id="identifier" value="{{ old('identifier', 'admin@lespintar.id') }}" required
+                            <input type="text" name="identifier" id="identifier" value="{{ old('identifier') }}" required
                                 autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
-                                placeholder="Email atau NIP (mis. nip3101@lespintar.id / NIP-3101)"
+                                placeholder="Email, NIP, Nama Guru, atau No. HP"
                                 class="w-full bg-transparent border-none text-slate-900 dark:text-slate-100 text-xs sm:text-[13px] font-medium focus:outline-none placeholder:text-slate-400">
                         </div>
                     </div>
@@ -189,9 +189,9 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                                     d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                             </svg>
-                            <input type="password" name="password" id="password" value="admin123" required
+                            <input type="password" name="password" id="password" required
                                 autocomplete="current-password"
-                                placeholder="Contoh guru: 1995-05-14"
+                                placeholder="Masukkan kata sandi"
                                 class="w-full bg-transparent border-none text-slate-900 dark:text-slate-100 text-xs sm:text-[13px] font-medium focus:outline-none placeholder:text-slate-400 pr-2">
                             <!-- Eye Toggle Button -->
                             <button type="button" onclick="togglePasswordVisibility()"
@@ -230,35 +230,6 @@
                         </button>
                     </div>
                 </form>
-
-                <!-- Quick Role Presets Helper -->
-                <div class="mt-5 pt-3.5 border-t border-slate-100 dark:border-slate-800/80">
-                    <div class="flex items-center justify-between mb-1.5">
-                        <span class="text-[10px] font-medium text-slate-400 dark:text-slate-500">Pilih Akun Cepat:</span>
-                        <span id="role-desc" class="text-[9.5px] text-slate-400 dark:text-slate-500">Admin Pusat</span>
-                    </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                        <button type="button" onclick="setRole('pusat')" id="btn-role-pusat"
-                            class="py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-[#0a52be] dark:text-blue-300 border border-blue-200/60 dark:border-blue-900/60 hover:bg-blue-100 transition-all text-center">
-                            Admin Pusat
-                        </button>
-                        <button type="button" onclick="setRole('cabang')" id="btn-role-cabang"
-                            class="py-1 px-1.5 rounded-lg text-[11px] font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/60 hover:bg-slate-100 transition-all text-center">
-                            Pimp. Cabang
-                        </button>
-                        <button type="button" onclick="setRole('guru')" id="btn-role-guru"
-                            class="py-1 px-1.5 rounded-lg text-[11px] font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/60 hover:bg-slate-100 transition-all text-center">
-                            Guru Pengajar
-                        </button>
-                        <button type="button" onclick="setRole('ortu')" id="btn-role-ortu"
-                            class="py-1 px-1.5 rounded-lg text-[11px] font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/60 hover:bg-slate-100 transition-all text-center">
-                            Orang Tua
-                        </button>
-                    </div>
-                    <div class="sr-only">
-                        Masuk ke Portal
-                    </div>
-                </div>
             </div>
 
             <!-- Footer note -->
@@ -329,66 +300,8 @@
         </div>
     </div>
 
-    <!-- Interactive Script for Role Switching & Password Visibility -->
+    <!-- Interactive Script for Password Visibility & Form Interactions -->
     <script>
-        const ROLES = {
-            pusat: {
-                title: 'Admin Pusat',
-                desc: 'Admin Pusat &bull; Akses penuh multi-cabang',
-                identifier: 'admin@lespintar.id',
-                password: 'admin123'
-            },
-            cabang: {
-                title: 'Pimp. Cabang',
-                desc: 'Pimpinan Cabang &bull; Kelola cabang & keuangan',
-                identifier: 'cabang.ponokawan@lespintar.id',
-                password: 'cabang123'
-            },
-            guru: {
-                title: 'Guru Pengajar',
-                desc: 'Guru Pengajar &bull; Jadwal & presensi QR',
-                identifier: 'nip3101@lespintar.id',
-                password: '1995-05-14'
-            },
-            ortu: {
-                title: 'Orang Tua (Alifa)',
-                desc: 'Orang Tua &bull; Pantau capaian belajar anak',
-                identifier: '081700000003',
-                password: '2022-07-26'
-            }
-        };
-
-        function setRole(roleKey) {
-            const r = ROLES[roleKey];
-            if (!r) return;
-
-            const idInput = document.getElementById('identifier');
-            const pwdInput = document.getElementById('password');
-            if (idInput) idInput.value = r.identifier;
-            if (pwdInput) pwdInput.value = r.password;
-
-            const descEl = document.getElementById('role-desc');
-            if (descEl) descEl.textContent = r.title;
-
-            const roleButtons = {
-                pusat: document.getElementById('btn-role-pusat'),
-                cabang: document.getElementById('btn-role-cabang'),
-                guru: document.getElementById('btn-role-guru'),
-                ortu: document.getElementById('btn-role-ortu')
-            };
-
-            for (const [k, btn] of Object.entries(roleButtons)) {
-                if (!btn) continue;
-                if (k === roleKey) {
-                    btn.className = 'py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-[#0a52be] dark:text-blue-300 border border-blue-200/60 dark:border-blue-900/60 hover:bg-blue-100 transition-all text-center';
-                } else {
-                    btn.className = 'py-1 px-1.5 rounded-lg text-[11px] font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/60 hover:bg-slate-100 transition-all text-center';
-                }
-            }
-
-            if (idInput) idInput.focus();
-        }
-
         function togglePasswordVisibility() {
             const pwd = document.getElementById('password');
             const icon = document.getElementById('eye-icon');

@@ -134,7 +134,7 @@ class PresensiController extends Controller
         $context = $contextService->getContext($request);
         $cabangId = $context['cabangId'];
         $token = $request->query('token');
-        $loggedGuru = Auth::user()?->guru;
+        $loggedGuru = Auth::user()?->resolveGuru();
 
         $guruList = Guru::where('is_active', true)
             ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
@@ -405,7 +405,7 @@ class PresensiController extends Controller
         $cabangId = $context['cabangId'];
         $user = Auth::user();
         $isGuru = $user?->role === 'guru';
-        $loggedGuru = $isGuru ? $user->guru : null;
+        $loggedGuru = $isGuru ? $user?->resolveGuru() : null;
 
         $query = Absensi::with(['guru', 'cabang']);
 
