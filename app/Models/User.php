@@ -104,4 +104,12 @@ class User extends Authenticatable
     {
         return $this->hasMany(Absensi::class, 'user_id');
     }
+
+    /**
+     * Daftar anak/siswa yang terhubung dengan akun orang tua ini.
+     */
+    public function anakSiswa(): HasMany
+    {
+        return $this->hasMany(Siswa::class, 'parent_user_id');
+    }
 }

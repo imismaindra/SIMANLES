@@ -180,6 +180,27 @@
                     @if($isGuru)
                         <!-- Daftar Lengkap Siswa Bimbingan (Langsung Tampil untuk Guru) -->
                         <div>
+                            @php
+                                $sudahCatatanCount = isset($todayNotes) ? $muridList->filter(fn ($m) => $todayNotes->has($m->id))->count() : 0;
+                                $belumCatatanCount = max(0, $muridList->count() - $sudahCatatanCount);
+                            @endphp
+
+                            @if($muridList->isNotEmpty())
+                                <div class="mb-3.5 p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 {{ $belumCatatanCount > 0 ? 'bg-amber-50/80 border-amber-200 text-amber-950' : 'bg-emerald-50/80 border-emerald-200 text-emerald-950' }}">
+                                    <div class="flex items-center gap-2 text-xs font-semibold">
+                                        <span class="w-2 h-2 rounded-full shrink-0 {{ $belumCatatanCount > 0 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500' }}"></span>
+                                        @if($belumCatatanCount > 0)
+                                            <span>Wajib Harian: <strong>{{ $belumCatatanCount }} dari {{ $muridList->count() }} siswa</strong> belum diisi catatan belajar hari ini.</span>
+                                        @else
+                                            <span>Semua catatan belajar harian ({{ $muridList->count() }}/{{ $muridList->count() }} siswa) sudah diisi hari ini.</span>
+                                        @endif
+                                    </div>
+                                    <span class="text-[11px] font-bold num-tabular shrink-0">
+                                        {{ now()->locale('id')->translatedFormat('d M Y') }}
+                                    </span>
+                                </div>
+                            @endif
+
                             <div class="flex items-center justify-between mb-2.5">
                                 <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
                                     <svg class="w-4 h-4 text-blue-900 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -228,6 +249,37 @@
                                                 <span class="line-clamp-2 leading-relaxed" title="{{ $sw->alamat }}">
                                                     {{ $sw->alamat ?: 'Alamat belum diisi' }}
                                                 </span>
+                                            </div>
+
+                                            @php
+                                                $noteToday = isset($todayNotes) ? $todayNotes->get($sw->id) : null;
+                                            @endphp
+                                            <div class="pt-2 border-t border-slate-200/70 space-y-2">
+                                                @if($noteToday)
+                                                    <div class="p-2 rounded-lg bg-emerald-50/70 border border-emerald-200/70 text-[11px] space-y-1">
+                                                        <div class="flex items-center justify-between gap-1">
+                                                            <span class="font-bold text-emerald-800">Catatan Hari Ini</span>
+                                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $noteToday->capaian_badge_class }}">
+                                                                {{ $noteToday->capaian_label }}
+                                                            </span>
+                                                        </div>
+                                                        @if($noteToday->materi)
+                                                            <p class="font-semibold text-slate-700 truncate">Materi: {{ $noteToday->materi }}</p>
+                                                        @endif
+                                                        <p class="text-slate-600 line-clamp-2">{{ $noteToday->catatan }}</p>
+                                                    </div>
+                                                @endif
+
+                                                <button type="button"
+                                                    onclick="openCatatanModal(this)"
+                                                    data-siswa-id="{{ $sw->id }}"
+                                                    data-siswa-nama="{{ $sw->nama }}"
+                                                    data-materi="{{ $noteToday?->materi ?? '' }}"
+                                                    data-capaian="{{ $noteToday?->capaian ?? 'baik' }}"
+                                                    data-catatan="{{ $noteToday?->catatan ?? '' }}"
+                                                    class="w-full py-2 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer {{ $noteToday ? 'bg-slate-200/80 hover:bg-slate-300/80 text-slate-800' : 'bg-blue-900 hover:bg-blue-800 text-white shadow-2xs' }}">
+                                                    {{ $noteToday ? 'Edit Catatan Hari Ini' : 'Tulis Catatan Wajib Hari Ini' }}
+                                                </button>
                                             </div>
                                         </div>
                                     @endforeach
@@ -513,8 +565,77 @@
 
 @endif
 
+<!-- Modal Catatan Belajar Harian Siswa -->
+<div id="modal-catatan-belajar" onclick="closeModal('modal-catatan-belajar')"
+    class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden flex items-center justify-center p-3 sm:p-4">
+    <div onclick="event.stopPropagation()" class="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+                <h3 class="font-bold text-slate-900 text-base">Catatan Belajar Harian</h3>
+                <p id="catatan-siswa-label" class="text-xs text-slate-500 mt-0.5">Siswa</p>
+            </div>
+            <button type="button" onclick="closeModal('modal-catatan-belajar')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <form method="POST" action="{{ route('web.jadwal.catatan') }}" class="space-y-3.5">
+            @csrf
+            <input type="hidden" name="siswa_id" id="catatan-siswa-id">
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Materi / Topik Belajar</label>
+                <input type="text" name="materi" id="catatan-materi" placeholder="Contoh: Perkalian & Pembagian Pecahan"
+                    class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Capaian Belajar *</label>
+                <select name="capaian" id="catatan-capaian" required
+                    class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20">
+                    <option value="sangat_baik">Sangat Baik</option>
+                    <option value="baik">Baik</option>
+                    <option value="cukup">Cukup</option>
+                    <option value="perlu_pendampingan">Perlu Pendampingan</option>
+                    <option value="sakit">Sakit</option>
+                    <option value="izin">Izin</option>
+                    <option value="tidak_masuk">Tidak Masuk</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan untuk Orang Tua *</label>
+                <textarea name="catatan" id="catatan-teks" rows="3" required
+                    placeholder="Tuliskan perkembangan anak, pemahaman materi, dan saran latihan di rumah..."
+                    class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20"></textarea>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" onclick="closeModal('modal-catatan-belajar')"
+                    class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 text-xs font-semibold">
+                    Batal
+                </button>
+                <button type="submit"
+                    class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-xs">
+                    Simpan Catatan
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 @push('scripts')
 <script>
+    function openCatatanModal(btn) {
+        document.getElementById('catatan-siswa-id').value = btn.dataset.siswaId || '';
+        document.getElementById('catatan-siswa-label').textContent = 'Siswa: ' + (btn.dataset.siswaNama || '');
+        document.getElementById('catatan-materi').value = btn.dataset.materi || '';
+        document.getElementById('catatan-capaian').value = btn.dataset.capaian || 'baik';
+        document.getElementById('catatan-teks').value = btn.dataset.catatan || '';
+        openModal('modal-catatan-belajar');
+    }
     function openAssignModalJadwal(guruId, guruNama, jenjangCsv) {
         const titleEl = document.getElementById('modal-assign-jadwal-title');
         const subEl = document.getElementById('modal-assign-jadwal-subtitle');

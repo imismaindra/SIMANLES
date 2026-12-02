@@ -8,8 +8,10 @@ use App\Models\Setting;
 use App\Models\Siswa;
 use App\Models\TarifSpp;
 use App\Models\Transaksi;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class SiswaService
@@ -83,6 +85,9 @@ class SiswaService
                     'status' => 'belum_bayar',
                 ]
             );
+
+            // 3. Buat / tautkan akun portal orang tua otomatis
+            $this->ensureParentAccount($siswa);
 
             return $siswa;
         });
@@ -199,5 +204,48 @@ class SiswaService
         $siswa = Siswa::findOrFail($siswaId);
 
         return (bool) $siswa->delete();
+    }
+
+    /**
+     * Pastikan siswa memiliki akun portal orang tua (role: ortu).
+     * Login menggunakan No. HP Ortu atau email ortu.<no_hp>@ortu.lespintar.id
+     * dengan password default tanggal lahir anak (YYYY-MM-DD).
+     */
+    public function ensureParentAccount(Siswa $siswa): User
+    {
+        if ($siswa->parent_user_id) {
+            $existing = User::find($siswa->parent_user_id);
+            if ($existing) {
+                return $existing;
+            }
+        }
+
+        $digits = preg_replace('/[^0-9]/', '', (string) $siswa->no_telp_ortu);
+        $email = $digits !== ''
+            ? "ortu.{$digits}@ortu.lespintar.id"
+            : "ortu.{$siswa->id}@ortu.lespintar.id";
+
+        $tglLahir = $siswa->tanggal_lahir
+            ? $siswa->tanggal_lahir->format('Y-m-d')
+            : '2015-01-01';
+
+        $parentUser = User::firstOrCreate(
+            ['email' => $email],
+            [
+                'name' => $siswa->nama_ibu ?: 'Orang Tua '.$siswa->nama,
+                'password' => Hash::make($tglLahir),
+                'role' => 'ortu',
+                'cabang_id' => $siswa->cabang_id,
+                'no_pegawai' => $digits !== '' ? $digits : null,
+                'tanggal_lahir' => $tglLahir,
+                'is_active' => true,
+            ]
+        );
+
+        if ($siswa->parent_user_id !== $parentUser->id) {
+            $siswa->update(['parent_user_id' => $parentUser->id]);
+        }
+
+        return $parentUser;
     }
 }

@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Absensi;
 use App\Models\AuditLog;
 use App\Models\Cabang;
+use App\Models\CatatanBelajar;
 use App\Models\Guru;
 use App\Models\Jadwal;
 use App\Models\PembayaranSpp;
@@ -379,6 +380,47 @@ class DummySimulationSeeder extends Seeder
                     }
                 }
 
+                // Catatan Belajar Harian contoh (5 hari kerja terakhir) untuk portal orang tua
+                $capaianList = ['sangat_baik', 'baik', 'baik', 'cukup', 'perlu_pendampingan'];
+                $materiList = [
+                    'Membaca & Menulis Permulaan',
+                    'Operasi Hitung Campuran',
+                    'Pemahaman Teks & Kosakata',
+                    'Latihan Soal Persiapan Ujian',
+                    'Konsep Pecahan & Desimal',
+                ];
+                $noteDay = $now->copy();
+                $seededNoteDays = 0;
+                while ($seededNoteDays < 5) {
+                    if ($noteDay->isWeekday()) {
+                        foreach ($siswas as $sIdx => $sw) {
+                            if (! $sw->guru_id) {
+                                continue;
+                            }
+                            if ($seededNoteDays === 0 && $sIdx % 4 === 0) {
+                                continue; // Sisakan sebagian untuk demo wajib isi catatan hari ini
+                            }
+                            $capaian = $capaianList[($sIdx + $seededNoteDays) % count($capaianList)];
+                            CatatanBelajar::create([
+                                'siswa_id' => $sw->id,
+                                'guru_id' => $sw->guru_id,
+                                'cabang_id' => $cabang->id,
+                                'tanggal' => $noteDay->toDateString(),
+                                'materi' => $materiList[($sIdx + $seededNoteDays) % count($materiList)],
+                                'capaian' => $capaian,
+                                'catatan' => match ($capaian) {
+                                    'sangat_baik' => 'Ananda sangat aktif, fokus, dan mampu menyelesaikan seluruh latihan mandiri dengan tepat.',
+                                    'baik' => 'Ananda mengikuti bimbingan dengan baik dan mulai memahami materi yang diberikan.',
+                                    'cukup' => 'Ananda cukup memahami materi, disarankan mengulang 10–15 menit latihan soal di rumah.',
+                                    default => 'Ananda masih perlu pendampingan tambahan pada konsep dasar, akan diulang pada sesi berikutnya.',
+                                },
+                            ]);
+                        }
+                        $seededNoteDays++;
+                    }
+                    $noteDay->subDay();
+                }
+
                 AuditLog::create([
                     'user_id' => $pimpinanUser->id,
                     'user_nama' => $pimpinanUser->name,
@@ -446,6 +488,10 @@ class DummySimulationSeeder extends Seeder
 
             $deletedAudit = AuditLog::whereIn('user_id', $simUserIds)->delete();
 
+            $deletedCatatan = CatatanBelajar::whereIn('cabang_id', $simCabangIds)
+                ->orWhereIn('guru_id', $simGuruIds)
+                ->delete();
+
             $deletedAbsensi = Absensi::whereIn('cabang_id', $simCabangIds)
                 ->orWhereIn('guru_id', $simGuruIds)
                 ->delete();
@@ -479,6 +525,7 @@ class DummySimulationSeeder extends Seeder
                 'pembayaran_spp' => $deletedSpp,
                 'transaksi' => $deletedTransaksi,
                 'absensi' => $deletedAbsensi,
+                'catatan_belajar' => $deletedCatatan,
                 'jadwal' => $deletedJadwal,
                 'audit_logs' => $deletedAudit,
             ];

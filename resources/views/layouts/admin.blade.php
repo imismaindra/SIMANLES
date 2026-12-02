@@ -53,6 +53,7 @@
         $isPusat = $userRole === 'pusat';
         $isCabang = $userRole === 'cabang';
         $isGuru = $userRole === 'guru';
+        $isOrtu = $userRole === 'ortu';
     @endphp
     <div class="min-h-screen flex flex-row w-full bg-slate-50/80">
 
@@ -67,7 +68,7 @@
             <div class="flex flex-col h-full overflow-y-auto px-4 py-4 select-none scrollbar-none">
                 <!-- Brand Header -->
                 <div class="flex items-center justify-between pb-3.5 border-b border-white/10">
-                    <a href="{{ $isGuru ? route('jadwal.index') : route('admin.dashboard') }}" class="flex items-center gap-3 group min-w-0">
+                    <a href="{{ $isGuru ? route('jadwal.index') : ($isOrtu ? route('ortu.dashboard') : route('admin.dashboard')) }}" class="flex items-center gap-3 group min-w-0">
                         <!-- Custom Brand Logo Box -->
                         <div class="w-10 h-10 rounded-xl bg-white p-1.5 shadow-md flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                             <img src="{{ asset('logoo.png') }}" alt="Logo LKP Sang Siroju Lillah" loading="lazy" decoding="async"
@@ -78,7 +79,7 @@
                                 SIMANLES LKP
                             </h2>
                             <p class="text-[10px] font-bold tracking-wider uppercase text-blue-300/70 mt-0.5 truncate">
-                                {{ $isPusat ? 'ADMIN PUSAT' : ($isCabang ? 'PIMPINAN CABANG' : 'GURU PENGAJAR') }}
+                                {{ $isPusat ? 'ADMIN PUSAT' : ($isCabang ? 'PIMPINAN CABANG' : ($isOrtu ? 'ORANG TUA MURID' : 'GURU PENGAJAR')) }}
                             </p>
                         </div>
                     </a>
@@ -105,7 +106,22 @@
                         $catMasterActive = request()->routeIs('pengaturan.*', 'audit.*');
                     @endphp
 
-                    @if(! $isGuru)
+                    @if($isOrtu)
+                    <a href="{{ route('ortu.dashboard') }}"
+                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg {{ request()->routeIs('ortu.dashboard') ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium' }} transition-all mb-1.5">
+                        <svg class="w-4 h-4 {{ request()->routeIs('ortu.dashboard') ? 'text-white' : 'text-blue-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                        </svg>
+                        <span class="text-xs font-semibold">Dashboard</span>
+                    </a>
+                    <a href="{{ route('ortu.riwayat') }}"
+                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg {{ request()->routeIs('ortu.riwayat') ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium' }} transition-all mb-2">
+                        <svg class="w-4 h-4 {{ request()->routeIs('ortu.riwayat') ? 'text-white' : 'text-emerald-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span class="text-xs font-semibold">Riwayat</span>
+                    </a>
+                    @elseif(! $isGuru)
                     <!-- Standalone Top Item: Dashboard -->
                     @php
                         $isDashboardActive = request()->routeIs('admin.dashboard', 'dashboard', 'admin.home', 'admin.dashboard.pusat');
@@ -153,6 +169,7 @@
                     </details>
                     @endif
 
+                    @if(! $isOrtu)
                     <!-- Dropdown: Akademik -->
                     <details class="group select-none" {{ $catAkademikActive ? 'open' : '' }}>
                         <summary class="flex items-center justify-between px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 font-medium cursor-pointer list-none [&::-webkit-details-marker]:hidden transition-all text-xs">
@@ -222,8 +239,9 @@
                             @endif
                         </ul>
                     </details>
+                    @endif
 
-                    @if(! $isGuru)
+                    @if(! $isGuru && ! $isOrtu)
                     <!-- Dropdown: Keuangan & Kas -->
                     <details class="group select-none" {{ $catKeuanganActive ? 'open' : '' }}>
                         <summary class="flex items-center justify-between px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 font-medium cursor-pointer list-none [&::-webkit-details-marker]:hidden transition-all text-xs">
@@ -357,7 +375,7 @@
             <header
                 class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-5 lg:px-6 py-3.5 sm:py-4 min-h-[60px] sm:min-h-[68px] flex items-center justify-between gap-2 sm:gap-3 shadow-2xs">
                 <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                    @if(! $isGuru)
+                    @if(! $isGuru && ! $isOrtu)
                     <!-- Sidebar Toggle (Mobile Drawer & Desktop Collapse, disembunyikan di mobile cabang & pusat) -->
                     <button type="button" onclick="toggleSidebar()"
                         class="{{ ($isCabang || $isPusat) ? 'hidden lg:flex' : 'flex' }} p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg items-center justify-center shrink-0 transition-colors"
@@ -370,13 +388,18 @@
                     @endif
 
                     <!-- Mobile Brand Logo -->
-                    <a href="{{ $isGuru ? route('jadwal.index') : route('admin.dashboard') }}" class="flex items-center gap-1.5 lg:hidden shrink-0"
+                    <a href="{{ $isGuru ? route('jadwal.index') : ($isOrtu ? route('ortu.dashboard') : route('admin.dashboard')) }}" class="flex items-center gap-1.5 lg:hidden shrink-0"
                         title="LKP Sang Siroju Lillah">
                         <img src="{{ asset('logoo.png') }}" alt="Logo LKP Sang Siroju Lillah" loading="lazy" decoding="async"
                             class="w-8 h-8 object-contain rounded-md border border-slate-200 dark:border-slate-700 bg-white p-0.5 img-skeleton" onload="this.classList.add('img-loaded')">
                     </a>
 
-                    @if(! $isGuru)
+                    @if($isOrtu)
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            <span class="text-xs sm:text-sm font-bold text-slate-700">Portal Orang Tua Murid</span>
+                        </div>
+                    @elseif(! $isGuru)
                         @if($isPusat && request()->routeIs('admin.dashboard', 'dashboard', 'admin.home', 'admin.dashboard.pusat'))
                             @php
                                 $isAllCabangView = request()->routeIs('admin.dashboard.pusat') || request('cabang_id', 'all') === 'all';
@@ -471,6 +494,17 @@
                                     <span>Keluar dari Akun</span>
                                 </button>
                             </div>
+                        </div>
+                    @elseif($isOrtu)
+                        <div class="flex items-center gap-2">
+                            <span class="hidden sm:inline text-xs font-bold text-slate-700">{{ $authUser?->name ?? 'Orang Tua' }}</span>
+                            <button type="button" onclick="openModal('modal-confirm-logout')"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-rose-600 hover:bg-rose-700 text-white transition-colors shadow-xs cursor-pointer">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                                </svg>
+                                <span>Keluar</span>
+                            </button>
                         </div>
                     @else
                         <!-- Tombol Logout Mobile (Admin Cabang & Admin Pusat) -->
@@ -614,7 +648,22 @@
     <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 z-40 px-2 py-1.5 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]"
         aria-label="Navigasi Bawah">
         <div class="flex items-center justify-around max-w-md mx-auto">
-            @if($isGuru)
+            @if($isOrtu)
+            <a href="{{ route('ortu.dashboard') }}"
+                class="flex flex-col items-center justify-center py-1.5 px-6 {{ request()->routeIs('ortu.dashboard') ? 'text-blue-900 font-bold' : 'text-slate-500 font-medium' }} text-[10px]">
+                <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+                <span>Dashboard</span>
+            </a>
+            <a href="{{ route('ortu.riwayat') }}"
+                class="flex flex-col items-center justify-center py-1.5 px-6 {{ request()->routeIs('ortu.riwayat') ? 'text-blue-900 font-bold' : 'text-slate-500 font-medium' }} text-[10px]">
+                <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Riwayat</span>
+            </a>
+            @elseif($isGuru)
             <!-- 1. Jadwal Mengajar (Kiri) -->
             <a href="{{ route('jadwal.index') }}"
                 class="flex flex-col items-center justify-center py-1.5 px-3 {{ request()->routeIs('jadwal.*') ? 'text-blue-900 dark:text-blue-400 font-bold' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white font-medium' }} min-w-[70px] text-[10px] transition-colors">

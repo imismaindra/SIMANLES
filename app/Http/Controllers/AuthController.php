@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\RoleMiddleware;
 use App\Models\Guru;
+use App\Models\Siswa;
 use App\Models\User;
 use App\Services\AuditService;
+use App\Services\SiswaService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,9 +25,11 @@ class AuthController extends Controller
     public function showLoginForm(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return Auth::user()->role === 'guru'
-                ? redirect()->route('jadwal.index')
-                : redirect()->route('admin.dashboard');
+            return match (Auth::user()->role) {
+                'guru' => redirect()->route('jadwal.index'),
+                'ortu' => redirect()->route('ortu.dashboard'),
+                default => redirect()->route('admin.dashboard'),
+            };
         }
 
         // Demo accounts for academic evaluation
@@ -88,6 +92,19 @@ class AuthController extends Controller
             $user = $guru?->user;
         }
 
+        // Login Orang Tua via No. HP Ortu (auto-provision akun jika belum ada)
+        if (! $user) {
+            $digits = preg_replace('/[^0-9]/', '', $identifier);
+            if ($digits !== '') {
+                $siswaOrtu = Siswa::where('no_telp_ortu', $identifier)
+                    ->orWhere('no_telp_ortu', $digits)
+                    ->first();
+                if ($siswaOrtu) {
+                    $user = app(SiswaService::class)->ensureParentAccount($siswaOrtu);
+                }
+            }
+        }
+
         // Fallback demo aliases for smooth evaluation
         if (! $user) {
             $normalized = $normalizedIdentifier;
@@ -133,9 +150,11 @@ class AuthController extends Controller
      */
     private function resolvePostLoginUrl(Request $request, User $user): string
     {
-        $defaultUrl = $user->role === 'guru'
-            ? route('jadwal.index')
-            : route('admin.dashboard');
+        $defaultUrl = match ($user->role) {
+            'guru' => route('jadwal.index'),
+            'ortu' => route('ortu.dashboard'),
+            default => route('admin.dashboard'),
+        };
 
         $intendedUrl = $request->session()->pull('url.intended');
         if (! is_string($intendedUrl) || $intendedUrl === '') {

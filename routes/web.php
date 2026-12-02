@@ -7,6 +7,7 @@ use App\Http\Controllers\GuruController;
 use App\Http\Controllers\GuruProfilController;
 use App\Http\Controllers\JadwalController;
 use App\Http\Controllers\KasController;
+use App\Http\Controllers\OrtuPortalController;
 use App\Http\Controllers\PengaturanController;
 use App\Http\Controllers\PresensiController;
 use App\Http\Controllers\SiswaController;
@@ -66,9 +67,16 @@ Route::middleware('auth')->group(function () {
     // 4. Jadwal Mengajar (Akses: Guru, Cabang, Pusat)
     Route::prefix('jadwal')->group(function () {
         Route::get('/', [JadwalController::class, 'index'])->name('jadwal.index');
+        Route::post('/catatan', [JadwalController::class, 'storeCatatan'])->name('web.jadwal.catatan')->middleware('role:pusat,cabang,guru');
         Route::post('/', [JadwalController::class, 'store'])->name('web.jadwal.store')->middleware('role:pusat,cabang');
         Route::put('/{id}', [JadwalController::class, 'update'])->name('web.jadwal.update')->middleware('role:pusat,cabang');
         Route::delete('/{id}', [JadwalController::class, 'destroy'])->name('web.jadwal.destroy')->middleware('role:pusat,cabang');
+    });
+
+    // Portal Orang Tua (Akses: Ortu)
+    Route::middleware('role:ortu')->prefix('ortu')->group(function () {
+        Route::get('/', [OrtuPortalController::class, 'index'])->name('ortu.dashboard');
+        Route::get('/riwayat', [OrtuPortalController::class, 'riwayat'])->name('ortu.riwayat');
     });
 
     // 5. Presensi Guru & Layar QR (Akses: Guru, Cabang, Pusat)

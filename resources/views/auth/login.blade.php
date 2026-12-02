@@ -206,7 +206,7 @@
                             </button>
                         </div>
                         <p class="mt-1.5 text-[10.5px] text-slate-500 leading-snug">
-                            Akun guru gunakan tanggal lahir format <strong class="text-slate-700">Tahun-Bulan-Tanggal</strong> (contoh: <code class="font-mono text-blue-800 bg-blue-50 px-1 py-0.5 rounded">1995-05-14</code>).
+                            Akun guru gunakan <strong class="text-slate-700">Tahun-Bulan-Tanggal</strong> lahir (contoh: <code class="font-mono text-blue-800 bg-blue-50 px-1 py-0.5 rounded">1995-05-14</code>). Orang tua masuk dengan <strong class="text-slate-700">No. HP Ortu</strong> &amp; tanggal lahir anak.
                         </p>
                     </div>
 
@@ -237,7 +237,7 @@
                         <span class="text-[10px] font-medium text-slate-400 dark:text-slate-500">Pilih Akun Cepat:</span>
                         <span id="role-desc" class="text-[9.5px] text-slate-400 dark:text-slate-500">Admin Pusat</span>
                     </div>
-                    <div class="grid grid-cols-3 gap-1.5">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                         <button type="button" onclick="setRole('pusat')" id="btn-role-pusat"
                             class="py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-[#0a52be] dark:text-blue-300 border border-blue-200/60 dark:border-blue-900/60 hover:bg-blue-100 transition-all text-center">
                             Admin Pusat
@@ -249,6 +249,10 @@
                         <button type="button" onclick="setRole('guru')" id="btn-role-guru"
                             class="py-1 px-1.5 rounded-lg text-[11px] font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/60 hover:bg-slate-100 transition-all text-center">
                             Guru Pengajar
+                        </button>
+                        <button type="button" onclick="setRole('ortu')" id="btn-role-ortu"
+                            class="py-1 px-1.5 rounded-lg text-[11px] font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/60 hover:bg-slate-100 transition-all text-center">
+                            Orang Tua
                         </button>
                     </div>
                     <div class="sr-only">
@@ -345,6 +349,12 @@
                 desc: 'Guru Pengajar &bull; Jadwal & presensi QR',
                 identifier: 'nip3101@lespintar.id',
                 password: '1995-05-14'
+            },
+            ortu: {
+                title: 'Orang Tua (Alifa)',
+                desc: 'Orang Tua &bull; Pantau capaian belajar anak',
+                identifier: '081700000003',
+                password: '2022-07-26'
             }
         };
 
@@ -363,7 +373,8 @@
             const roleButtons = {
                 pusat: document.getElementById('btn-role-pusat'),
                 cabang: document.getElementById('btn-role-cabang'),
-                guru: document.getElementById('btn-role-guru')
+                guru: document.getElementById('btn-role-guru'),
+                ortu: document.getElementById('btn-role-ortu')
             };
 
             for (const [k, btn] of Object.entries(roleButtons)) {

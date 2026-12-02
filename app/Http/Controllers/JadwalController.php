@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CatatanBelajar;
 use App\Models\Guru;
 use App\Models\Jadwal;
 use App\Models\Siswa;
+use App\Services\AuditService;
 use App\Services\CabangContextService;
 use App\Services\JadwalService;
 use Illuminate\Contracts\View\View;
@@ -112,6 +114,13 @@ class JadwalController extends Controller
             : $jadwalPerGuru->sum(fn ($j) => $j->guru ? $j->guru->siswa->where('status', 'aktif')->count() : ($j->siswa ? 1 : 0));
         $currentCabang = $context['currentCabang'];
 
+        $todayNotes = ($isGuru && $loggedGuru)
+            ? CatatanBelajar::where('guru_id', $loggedGuru->id)
+                ->whereDate('tanggal', now()->toDateString())
+                ->get()
+                ->keyBy('siswa_id')
+            : collect();
+
         return view('admin.jadwal.index', compact(
             'jadwalPerGuru',
             'daftarGuru',
@@ -123,7 +132,8 @@ class JadwalController extends Controller
             'isGuru',
             'loggedGuru',
             'assignedStudents',
-            'unassignedStudents'
+            'unassignedStudents',
+            'todayNotes'
         ));
     }
 
@@ -219,5 +229,60 @@ class JadwalController extends Controller
         }
 
         return back()->with('success', 'Jadwal berhasil dihapus.');
+    }
+
+    /**
+     * Simpan atau perbarui catatan belajar harian siswa oleh guru.
+     */
+    public function storeCatatan(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'siswa_id' => 'required|string|exists:siswa,id',
+            'materi' => 'nullable|string|max:150',
+            'capaian' => 'required|in:sangat_baik,baik,cukup,perlu_pendampingan,sakit,izin,tidak_masuk',
+            'catatan' => 'required|string|max:1000',
+        ], [
+            'catatan.required' => 'Catatan perkembangan belajar siswa wajib diisi.',
+        ]);
+
+        $user = Auth::user();
+        $siswa = Siswa::findOrFail($validated['siswa_id']);
+
+        if ($user?->role === 'guru') {
+            $guru = $user->guru ?? Guru::where('user_id', $user->id)
+                ->orWhere('no_pegawai', $user->no_pegawai)
+                ->orWhere('email', $user->email)
+                ->firstOrFail();
+
+            if ($siswa->guru_id !== $guru->id) {
+                abort(403, 'Anda tidak ditugaskan sebagai pembimbing siswa ini.');
+            }
+        } else {
+            $guru = $siswa->guru_id ? Guru::findOrFail($siswa->guru_id) : null;
+            if (! $guru) {
+                return back()->withErrors(['catatan' => 'Siswa belum memiliki guru pembimbing.']);
+            }
+        }
+
+        CatatanBelajar::updateOrCreate(
+            [
+                'siswa_id' => $siswa->id,
+                'guru_id' => $guru->id,
+                'tanggal' => now()->toDateString(),
+            ],
+            [
+                'cabang_id' => $siswa->cabang_id,
+                'materi' => $validated['materi'] ?? null,
+                'capaian' => $validated['capaian'],
+                'catatan' => trim($validated['catatan']),
+            ]
+        );
+
+        AuditService::log(
+            'Catatan Belajar Harian',
+            "Guru {$guru->nama} mengisi catatan belajar harian untuk {$siswa->nama}."
+        );
+
+        return back()->with('success', "Catatan belajar {$siswa->nama} hari ini berhasil disimpan.");
     }
 }

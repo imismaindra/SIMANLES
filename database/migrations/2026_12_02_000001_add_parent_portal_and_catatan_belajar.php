@@ -1,0 +1,53 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::table('users', function (Blueprint $table) {
+            $table->string('role', 20)->default('cabang')->change();
+        });
+
+        Schema::table('siswa', function (Blueprint $table) {
+            $table->foreignId('parent_user_id')
+                ->nullable()
+                ->after('guru_id')
+                ->constrained('users')
+                ->nullOnDelete();
+        });
+
+        Schema::create('catatan_belajar', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('siswa_id')->constrained('siswa')->cascadeOnDelete();
+            $table->foreignUuid('guru_id')->constrained('guru')->cascadeOnDelete();
+            $table->foreignUuid('cabang_id')->constrained('cabang')->cascadeOnDelete();
+            $table->date('tanggal');
+            $table->string('materi', 150)->nullable();
+            $table->text('catatan');
+            $table->string('capaian', 30)->default('baik');
+            $table->timestamps();
+
+            $table->unique(['siswa_id', 'guru_id', 'tanggal'], 'unique_catatan_siswa_guru_tgl');
+            $table->index(['siswa_id', 'tanggal']);
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('catatan_belajar');
+
+        Schema::table('siswa', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('parent_user_id');
+        });
+    }
+};

@@ -27,6 +27,7 @@ class Siswa extends Model
         'jenjang',
         'kelas',
         'guru_id',
+        'parent_user_id',
         'status',
     ];
 
@@ -46,6 +47,16 @@ class Siswa extends Model
     public function guru(): BelongsTo
     {
         return $this->belongsTo(Guru::class, 'guru_id');
+    }
+
+    public function parentUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'parent_user_id');
+    }
+
+    public function catatanBelajar(): HasMany
+    {
+        return $this->hasMany(CatatanBelajar::class, 'siswa_id');
     }
 
     public function pembayaranSpp(): HasMany
