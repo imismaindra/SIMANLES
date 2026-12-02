@@ -39,9 +39,9 @@ class SiswaController extends Controller
         if ($request->filled('q')) {
             $search = $request->query('q');
             $query->where(function ($q) use ($search) {
-                $q->where('nama', 'like', "%{$search}%")
-                    ->orWhere('nama_ibu', 'like', "%{$search}%")
-                    ->orWhere('no_telp_ortu', 'like', "%{$search}%");
+                $q->whereLike('nama', "%{$search}%")
+                    ->orWhereLike('nama_ibu', "%{$search}%")
+                    ->orWhereLike('no_telp_ortu', "%{$search}%");
             });
         }
 

@@ -8,6 +8,7 @@ use App\Services\GuruService;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 
 class GuruImport implements ToCollection, WithHeadingRow
 {
@@ -38,9 +39,17 @@ class GuruImport implements ToCollection, WithHeadingRow
                 $email = "{$slug}.".mt_rand(100, 999).'@lespintar.id';
             }
 
-            $nip = trim((string) ($row['nip'] ?? $row['no_pegawai'] ?? 'NIP-'.mt_rand(10000, 99999)));
+            $rawNip = trim((string) ($row['nip'] ?? $row['no_pegawai'] ?? ''));
+            $nip = $rawNip !== '' ? $rawNip : null;
             $noTelp = trim((string) ($row['no_telp'] ?? $row['telp'] ?? $row['telepon'] ?? '08'.mt_rand(100000000, 999999999)));
-            $tglLahir = trim((string) ($row['tanggal_lahir'] ?? '1995-05-15'));
+
+            $rawTgl = $row['tanggal_lahir'] ?? null;
+            if (is_numeric($rawTgl)) {
+                $tglLahir = Date::excelToDateTimeObject((float) $rawTgl)->format('Y-m-d');
+            } else {
+                $tglLahir = $guruService->normalizeTanggalLahir($rawTgl, '1995-05-15');
+            }
+
             $alamat = trim((string) ($row['alamat'] ?? 'Sidoarjo'));
 
             $rawKualifikasi = (string) ($row['kualifikasi'] ?? $row['jenjang'] ?? 'SD');

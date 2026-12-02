@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -22,6 +23,10 @@ return new class extends Migration
                 $table->string('metode', 20)->default('qr')->after('keterangan');
             }
         });
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE qr_token DROP CONSTRAINT IF EXISTS qr_token_tipe_check');
+        }
 
         Schema::table('qr_token', function (Blueprint $table) {
             // Ubah tipe dari enum ke string agar fleksibel mendukung 'auto', 'datang', 'pulang'

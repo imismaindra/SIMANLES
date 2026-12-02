@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Guru;
 use App\Services\AuditService;
 use App\Services\CabangContextService;
 use App\Services\ImageOptimizerService;
@@ -25,10 +24,7 @@ class GuruProfilController extends Controller
         $user = Auth::user();
 
         // Cari relasi guru dengan fallback NIP / Email
-        $guru = $user->guru ?? Guru::where('user_id', $user->id)
-            ->orWhere('no_pegawai', $user->no_pegawai)
-            ->orWhere('email', $user->email)
-            ->first();
+        $guru = $user->resolveGuru();
 
         $currentCabang = $context['currentCabang'];
         $isGuru = true;
@@ -43,10 +39,7 @@ class GuruProfilController extends Controller
     {
         $user = Auth::user();
 
-        $guru = $user->guru ?? Guru::where('user_id', $user->id)
-            ->orWhere('no_pegawai', $user->no_pegawai)
-            ->orWhere('email', $user->email)
-            ->first();
+        $guru = $user->resolveGuru();
 
         // Sanitasi input nomor telepon agar murni angka
         if ($request->filled('no_telp')) {

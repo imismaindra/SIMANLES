@@ -22,9 +22,9 @@ class AuditController extends Controller
         if ($request->filled('q')) {
             $search = $request->query('q');
             $query->where(function ($q) use ($search) {
-                $q->where('action', 'like', "%{$search}%")
-                    ->orWhere('user_nama', 'like', "%{$search}%")
-                    ->orWhere('details', 'like', "%{$search}%");
+                $q->whereLike('action', "%{$search}%")
+                    ->orWhereLike('user_nama', "%{$search}%")
+                    ->orWhereLike('details', "%{$search}%");
             });
         }
 

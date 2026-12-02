@@ -46,8 +46,8 @@ class SppController extends Controller
         if ($request->filled('q')) {
             $search = $request->query('q');
             $query->whereHas('siswa', function ($q) use ($search) {
-                $q->where('nama', 'like', "%{$search}%")
-                    ->orWhere('nama_ibu', 'like', "%{$search}%");
+                $q->whereLike('nama', "%{$search}%")
+                    ->orWhereLike('nama_ibu', "%{$search}%");
             });
         }
 

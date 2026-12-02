@@ -6,10 +6,12 @@ use App\Models\Guru;
 use App\Models\Jadwal;
 use App\Models\Siswa;
 use App\Models\User;
+use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class GuruService
 {
@@ -40,6 +42,7 @@ class GuruService
                 ->where('status', 'aktif')
                 ->whereNull('deleted_at')
                 ->lockForUpdate()
+                ->pluck('id')
                 ->count();
 
             if ($currentActiveCount >= 6) {
@@ -133,6 +136,7 @@ class GuruService
                     ->where('status', 'aktif')
                     ->whereNull('deleted_at')
                     ->lockForUpdate()
+                    ->pluck('id')
                     ->count();
 
                 $slots[$g->id] = $activeCount;
@@ -203,15 +207,17 @@ class GuruService
     {
         return DB::transaction(function () use ($data) {
             $cabangId = $data['cabang_id'] ?? null;
-            $email = $data['email'] ?? ('guru_'.mt_rand(1000, 9999).'@lespintar.id');
-            $tglLahir = $data['tanggal_lahir'] ?? '1995-01-01';
-            $nip = $data['no_pegawai'] ?? ('NIP-'.mt_rand(10000, 99999));
+            $rawEmail = trim((string) ($data['email'] ?? ''));
+            $email = $rawEmail !== '' ? strtolower($rawEmail) : $this->generateUniqueGuruEmail();
+            $tglLahir = $this->normalizeTanggalLahir($data['tanggal_lahir'] ?? null);
+            $rawNip = trim((string) ($data['no_pegawai'] ?? ''));
+            $nip = $rawNip !== '' ? $rawNip : $this->generateUniqueNip();
             $kualifikasi = (array) ($data['kualifikasi'] ?? [$data['jenjang'] ?? 'SD']);
             $jenjangUtama = $data['jenjang'] ?? ($kualifikasi[0] ?? 'SD');
 
             // 1. Buat User akun guru
             $user = User::create([
-                'name' => $data['nama'],
+                'name' => trim((string) $data['nama']),
                 'email' => $email,
                 'password' => Hash::make($tglLahir),
                 'role' => 'guru',
@@ -224,7 +230,7 @@ class GuruService
             // 2. Buat profil Guru
             $guru = Guru::create([
                 'user_id' => $user->id,
-                'nama' => $data['nama'],
+                'nama' => trim((string) $data['nama']),
                 'email' => $email,
                 'no_telp' => $data['no_telp'] ?? '',
                 'no_pegawai' => $nip,
@@ -261,6 +267,117 @@ class GuruService
 
             return $guru;
         });
+    }
+
+    /**
+     * Pastikan data guru memiliki akun User aktif yang tertaut (auto-link / auto-provision).
+     */
+    public function ensureGuruAccount(Guru $guru): User
+    {
+        if ($guru->user) {
+            return $guru->user;
+        }
+
+        return DB::transaction(function () use ($guru) {
+            $normalizedEmail = $guru->email ? strtolower(trim($guru->email)) : null;
+            $normalizedNip = $guru->no_pegawai ? strtolower(trim($guru->no_pegawai)) : null;
+
+            $user = User::query()
+                ->where(function ($q) use ($normalizedEmail, $normalizedNip) {
+                    if ($normalizedEmail) {
+                        $q->orWhereRaw('LOWER(email) = ?', [$normalizedEmail]);
+                    }
+                    if ($normalizedNip) {
+                        $q->orWhereRaw('LOWER(no_pegawai) = ?', [$normalizedNip]);
+                    }
+                })
+                ->first();
+
+            $tglLahir = $this->normalizeTanggalLahir($guru->tanggal_lahir);
+            $cabangId = $guru->cabang()->value('cabang.id');
+
+            if (! $user) {
+                $email = $normalizedEmail ?: $this->generateUniqueGuruEmail();
+                $user = User::create([
+                    'name' => $guru->nama,
+                    'email' => $email,
+                    'password' => Hash::make($tglLahir),
+                    'role' => 'guru',
+                    'no_pegawai' => $guru->no_pegawai ?: $this->generateUniqueNip(),
+                    'tanggal_lahir' => $tglLahir,
+                    'cabang_id' => $cabangId,
+                    'is_active' => (bool) $guru->is_active,
+                ]);
+            } else {
+                $updates = [];
+                if (! $user->no_pegawai && $guru->no_pegawai) {
+                    $updates['no_pegawai'] = $guru->no_pegawai;
+                }
+                if (! $user->tanggal_lahir) {
+                    $updates['tanggal_lahir'] = $tglLahir;
+                }
+                if (! $user->cabang_id && $cabangId) {
+                    $updates['cabang_id'] = $cabangId;
+                }
+                if (! empty($updates)) {
+                    $user->update($updates);
+                }
+            }
+
+            $guru->update(['user_id' => $user->id]);
+
+            return $user;
+        });
+    }
+
+    /**
+     * Normalisasi tanggal lahir ke format Y-m-d agar konsisten dengan password default akun.
+     */
+    public function normalizeTanggalLahir(mixed $value, string $fallback = '1995-01-01'): string
+    {
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('Y-m-d');
+        }
+
+        $raw = trim((string) ($value ?? ''));
+        if ($raw === '') {
+            return $fallback;
+        }
+
+        foreach (['Y-m-d', 'd-m-Y', 'd/m/Y', 'Y/m/d'] as $fmt) {
+            try {
+                $parsed = Carbon::createFromFormat('!'.$fmt, $raw);
+                if ($parsed && $parsed->format($fmt) === $raw) {
+                    return $parsed->format('Y-m-d');
+                }
+            } catch (Throwable) {
+                // Lanjut coba format berikutnya
+            }
+        }
+
+        try {
+            return Carbon::parse($raw)->format('Y-m-d');
+        } catch (Throwable) {
+            return $fallback;
+        }
+    }
+
+    private function generateUniqueGuruEmail(): string
+    {
+        do {
+            $email = 'guru_'.mt_rand(1000, 99999).'@lespintar.id';
+        } while (User::whereRaw('LOWER(email) = ?', [$email])->exists() || Guru::whereRaw('LOWER(email) = ?', [$email])->exists());
+
+        return $email;
+    }
+
+    private function generateUniqueNip(): string
+    {
+        do {
+            $nip = 'NIP-'.mt_rand(10000, 99999);
+        } while (User::where('no_pegawai', $nip)->exists() || Guru::where('no_pegawai', $nip)->exists());
+
+        return $nip;
     }
 
     /**

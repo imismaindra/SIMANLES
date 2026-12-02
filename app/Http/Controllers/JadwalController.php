@@ -27,7 +27,7 @@ class JadwalController extends Controller
         $cabangId = $context['cabangId'];
         $user = Auth::user();
         $isGuru = $user?->role === 'guru';
-        $loggedGuru = $isGuru ? ($user->guru ?? Guru::where('user_id', $user->id)->orWhere('no_pegawai', $user->no_pegawai)->orWhere('email', $user->email)->first()) : null;
+        $loggedGuru = $isGuru ? $user?->resolveGuru() : null;
 
         $assignedStudents = ($isGuru && $loggedGuru)
             ? Siswa::where('guru_id', $loggedGuru->id)->where('status', 'aktif')->orderBy('nama', 'asc')->get()
@@ -249,10 +249,10 @@ class JadwalController extends Controller
         $siswa = Siswa::findOrFail($validated['siswa_id']);
 
         if ($user?->role === 'guru') {
-            $guru = $user->guru ?? Guru::where('user_id', $user->id)
-                ->orWhere('no_pegawai', $user->no_pegawai)
-                ->orWhere('email', $user->email)
-                ->firstOrFail();
+            $guru = $user->resolveGuru();
+            if (! $guru) {
+                abort(403, 'Profil guru tidak ditemukan.');
+            }
 
             if ($siswa->guru_id !== $guru->id) {
                 abort(403, 'Anda tidak ditugaskan sebagai pembimbing siswa ini.');

@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('tarif_spp', function (Blueprint $table) {
-            $table->uuid('id')->primary();
+            $table->string('id', 36)->primary();
             $table->enum('jenjang', ['TK', 'SD', 'SMP', 'SMA_SMK']);
             $table->unsignedTinyInteger('kelas_min');
             $table->unsignedTinyInteger('kelas_max');

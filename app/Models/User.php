@@ -98,6 +98,25 @@ class User extends Authenticatable
     }
 
     /**
+     * Resolve profil Guru milik user ini dengan fallback NIP/Email jika user_id belum terhubung.
+     */
+    public function resolveGuru(): ?Guru
+    {
+        if ($this->guru) {
+            return $this->guru;
+        }
+
+        if ($this->role !== 'guru' && ! $this->no_pegawai && ! $this->email) {
+            return null;
+        }
+
+        return Guru::where('user_id', $this->id)
+            ->when($this->no_pegawai, fn ($q) => $q->orWhere('no_pegawai', $this->no_pegawai))
+            ->when($this->email, fn ($q) => $q->orWhere('email', $this->email))
+            ->first();
+    }
+
+    /**
      * Riwayat absensi user.
      */
     public function absensi(): HasMany

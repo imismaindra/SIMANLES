@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('guru', function (Blueprint $table) {
-            $table->uuid('id')->primary();
+            $table->string('id', 36)->primary();
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('nama', 150);
             $table->string('email', 190);
@@ -26,13 +26,16 @@ return new class extends Migration
         });
 
         Schema::create('guru_cabang', function (Blueprint $table) {
-            $table->foreignUuid('guru_id')->constrained('guru')->cascadeOnDelete();
-            $table->foreignUuid('cabang_id')->constrained('cabang')->cascadeOnDelete();
+            $table->string('guru_id', 36);
+            $table->string('cabang_id', 36);
+            $table->foreign('guru_id')->references('id')->on('guru')->cascadeOnDelete();
+            $table->foreign('cabang_id')->references('id')->on('cabang')->cascadeOnDelete();
             $table->primary(['guru_id', 'cabang_id']);
         });
 
         Schema::create('guru_jenjang', function (Blueprint $table) {
-            $table->foreignUuid('guru_id')->constrained('guru')->cascadeOnDelete();
+            $table->string('guru_id', 36);
+            $table->foreign('guru_id')->references('id')->on('guru')->cascadeOnDelete();
             $table->enum('jenjang', ['TK', 'SD', 'SMP', 'SMA_SMK']);
             $table->primary(['guru_id', 'jenjang']);
         });

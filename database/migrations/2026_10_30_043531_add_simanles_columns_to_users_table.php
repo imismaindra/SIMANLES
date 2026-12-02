@@ -13,7 +13,8 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             $table->enum('role', ['pusat', 'cabang', 'guru'])->default('cabang')->after('email');
-            $table->foreignUuid('cabang_id')->nullable()->after('role')->constrained('cabang')->nullOnDelete();
+            $table->string('cabang_id', 36)->nullable()->after('role');
+            $table->foreign('cabang_id')->references('id')->on('cabang')->nullOnDelete();
             $table->string('no_pegawai', 50)->nullable()->after('cabang_id');
             $table->date('tanggal_lahir')->nullable()->after('no_pegawai');
             $table->boolean('is_active')->default(true)->after('tanggal_lahir');

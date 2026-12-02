@@ -43,7 +43,7 @@
     <!-- Header Ringkas & Info Pengajar -->
     <div class="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs">
         @php
-            $loggedGuru = auth()->user()?->guru;
+            $loggedGuru = $loggedGuru ?? auth()->user()?->resolveGuru();
         @endphp
 
         @if($loggedGuru)
