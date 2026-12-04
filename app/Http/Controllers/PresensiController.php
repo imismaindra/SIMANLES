@@ -37,6 +37,7 @@ class PresensiController extends Controller
         $context = $contextService->getContext($request);
         $cabangId = $context['cabangId'];
         $today = Carbon::today()->toDateString();
+        $tomorrow = Carbon::tomorrow()->toDateString();
         $filterTanggal = $request->query('tanggal', $today);
 
         // Ambil atau generate QR Token aktif (default mode: auto)
@@ -46,9 +47,7 @@ class PresensiController extends Controller
             ->first();
 
         if (! $activeQr) {
-            if (! $activeQr) {
-                $activeQr = $presensiService->generateQrToken($cabangId, 'auto', 60);
-            }
+            $activeQr = $presensiService->generateQrToken($cabangId, 'auto', 60);
         }
 
         // Generate scan URL & Real SVG QR Code
@@ -56,20 +55,23 @@ class PresensiController extends Controller
         $qrSvg = $this->renderQrSvg($scanUrl, 220);
 
         // Daftar Guru di Cabang ini
-        $guruCabang = Guru::where('is_active', true)
+        $guruCabang = Guru::query()
+            ->select(['id', 'nama', 'no_pegawai', 'jenjang'])
+            ->where('is_active', true)
             ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
             ->orderBy('nama', 'asc')
             ->get();
 
         // Absensi Hari Ini
-        $absensiHariIni = Absensi::with('guru')
+        $absensiHariIni = Absensi::with('guru:id,nama,no_pegawai')
             ->where('cabang_id', $cabangId)
-            ->whereDate('tanggal', $today)
+            ->where('tanggal', '>=', $today)
+            ->where('tanggal', '<', $tomorrow)
             ->orderBy('jam_datang', 'desc')
             ->get();
 
-        // Riwayat Absensi (Bisa difilter tanggal, atau 14 hari terakhir)
-        $riwayatQuery = Absensi::with('guru')
+        // Riwayat Absensi (Bisa difilter tanggal, atau hari-hari sebelumnya)
+        $riwayatQuery = Absensi::with('guru:id,nama,no_pegawai')
             ->where('cabang_id', $cabangId);
 
         if ($request->filled('guru_id')) {
@@ -77,11 +79,15 @@ class PresensiController extends Controller
         }
 
         if ($request->filled('tanggal_dari') && $request->filled('tanggal_sampai')) {
-            $riwayatQuery->whereBetween('tanggal', [$request->query('tanggal_dari'), $request->query('tanggal_sampai')]);
+            $dari = Carbon::parse($request->query('tanggal_dari'))->toDateString();
+            $sampaiNext = Carbon::parse($request->query('tanggal_sampai'))->addDay()->toDateString();
+            $riwayatQuery->where('tanggal', '>=', $dari)->where('tanggal', '<', $sampaiNext);
         } elseif ($request->filled('tanggal')) {
-            $riwayatQuery->whereDate('tanggal', $request->query('tanggal'));
+            $targetTgl = Carbon::parse($request->query('tanggal'))->toDateString();
+            $nextTgl = Carbon::parse($targetTgl)->addDay()->toDateString();
+            $riwayatQuery->where('tanggal', '>=', $targetTgl)->where('tanggal', '<', $nextTgl);
         } else {
-            $riwayatQuery->whereDate('tanggal', '<', $today)
+            $riwayatQuery->where('tanggal', '<', $today)
                 ->orderBy('tanggal', 'desc');
         }
 
@@ -136,14 +142,20 @@ class PresensiController extends Controller
         $token = $request->query('token');
         $loggedGuru = Auth::user()?->resolveGuru();
 
-        $guruList = Guru::where('is_active', true)
+        $guruList = Guru::query()
+            ->select(['id', 'nama', 'no_pegawai', 'jenjang'])
+            ->where('is_active', true)
             ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
             ->orderBy('nama', 'asc')
             ->get();
 
         // Jika tidak ada di cabang ini (misal pusat), ambil semua guru aktif
         if ($guruList->isEmpty()) {
-            $guruList = Guru::where('is_active', true)->orderBy('nama', 'asc')->get();
+            $guruList = Guru::query()
+                ->select(['id', 'nama', 'no_pegawai', 'jenjang'])
+                ->where('is_active', true)
+                ->orderBy('nama', 'asc')
+                ->get();
         }
 
         // Ambil riwayat presensi mandiri guru yang sedang login (UC-08 / UC-09)
@@ -170,51 +182,53 @@ class PresensiController extends Controller
         $context = $contextService->getContext($request);
         $cabangId = $context['cabangId'];
         $today = Carbon::today()->toDateString();
+        $tomorrow = Carbon::tomorrow()->toDateString();
 
         $summary = $service->getHariIniSummary($cabangId);
 
-        $absensiHariIni = Absensi::with('guru')
+        $absensiHariIniModels = Absensi::with('guru:id,nama,no_pegawai')
             ->where('cabang_id', $cabangId)
-            ->whereDate('tanggal', $today)
+            ->where('tanggal', '>=', $today)
+            ->where('tanggal', '<', $tomorrow)
             ->orderBy('jam_datang', 'desc')
-            ->get()
-            ->map(function ($item) {
-                $diffMinutes = null;
-                if ($item->jam_datang && $item->jam_pulang) {
-                    $diffMinutes = (int) $item->jam_datang->diffInMinutes($item->jam_pulang);
-                }
+            ->get();
 
-                $statusLabel = 'Hadir';
-                if ($item->status && $item->status !== 'hadir') {
-                    $statusLabel = ucfirst($item->status);
-                } elseif ($item->jam_pulang) {
-                    $statusLabel = 'Selesai';
-                } elseif ($item->jam_datang) {
-                    $statusLabel = 'Mengajar';
-                }
+        $absensiHariIni = $absensiHariIniModels->map(function ($item) {
+            $diffMinutes = null;
+            if ($item->jam_datang && $item->jam_pulang) {
+                $diffMinutes = (int) $item->jam_datang->diffInMinutes($item->jam_pulang);
+            }
 
-                return [
-                    'id' => $item->id,
-                    'guru_nama' => $item->guru->nama ?? 'Guru',
-                    'no_pegawai' => $item->guru->no_pegawai ?? '-',
-                    'jam_datang' => $item->jam_datang ? $item->jam_datang->format('H:i:s') : null,
-                    'jam_pulang' => $item->jam_pulang ? $item->jam_pulang->format('H:i:s') : null,
-                    'durasi_menit' => $diffMinutes,
-                    'status' => $statusLabel,
-                    'validitas' => $item->validitas,
-                    'keterangan_validitas' => $item->keterangan_validitas,
-                    'raw_status' => $item->status ?? 'hadir',
-                    'metode' => $item->metode ?? 'qr',
-                    'keterangan' => $item->keterangan,
-                ];
-            });
+            $statusLabel = 'Hadir';
+            if ($item->status && $item->status !== 'hadir') {
+                $statusLabel = ucfirst($item->status);
+            } elseif ($item->jam_pulang) {
+                $statusLabel = 'Selesai';
+            } elseif ($item->jam_datang) {
+                $statusLabel = 'Mengajar';
+            }
 
-        // Scan paling baru dalam 15 detik terakhir untuk notifikasi popup
-        $latestScan = Absensi::with('guru')
-            ->where('cabang_id', $cabangId)
-            ->whereDate('tanggal', $today)
-            ->where('updated_at', '>=', Carbon::now()->subSeconds(15))
-            ->latest('updated_at')
+            return [
+                'id' => $item->id,
+                'guru_nama' => $item->guru->nama ?? 'Guru',
+                'no_pegawai' => $item->guru->no_pegawai ?? '-',
+                'jam_datang' => $item->jam_datang ? $item->jam_datang->format('H:i:s') : null,
+                'jam_pulang' => $item->jam_pulang ? $item->jam_pulang->format('H:i:s') : null,
+                'durasi_menit' => $diffMinutes,
+                'status' => $statusLabel,
+                'validitas' => $item->validitas,
+                'keterangan_validitas' => $item->keterangan_validitas,
+                'raw_status' => $item->status ?? 'hadir',
+                'metode' => $item->metode ?? 'qr',
+                'keterangan' => $item->keterangan,
+            ];
+        });
+
+        // Scan paling baru dalam 15 detik terakhir (dari data yang sudah dimuat, 0 query tambahan)
+        $cutoff = Carbon::now()->subSeconds(15);
+        $latestScan = $absensiHariIniModels
+            ->filter(fn ($item) => $item->updated_at && $item->updated_at->greaterThanOrEqualTo($cutoff))
+            ->sortByDesc('updated_at')
             ->first();
 
         $latestScanData = null;
@@ -423,43 +437,53 @@ class PresensiController extends Controller
             }
         }
 
-        if ($request->filled('bulan')) {
-            $query->whereMonth('tanggal', $request->query('bulan'));
-        }
-        if ($request->filled('tahun')) {
-            $query->whereYear('tanggal', $request->query('tahun'));
+        if ($request->filled('bulan') && $request->filled('tahun')) {
+            $start = Carbon::create((int) $request->query('tahun'), (int) $request->query('bulan'), 1)->startOfMonth();
+            $nextStart = (clone $start)->addMonth();
+            $query->where('tanggal', '>=', $start->toDateString())
+                ->where('tanggal', '<', $nextStart->toDateString());
+        } else {
+            if ($request->filled('bulan')) {
+                $query->whereMonth('tanggal', $request->query('bulan'));
+            }
+            if ($request->filled('tahun')) {
+                $query->where('tanggal', '>=', ((int) $request->query('tahun')).'-01-01')
+                    ->where('tanggal', '<', ((int) $request->query('tahun') + 1).'-01-01');
+            }
         }
 
-        $riwayatPresensi = $query->orderBy('tanggal', 'desc')
+        $riwayatPresensi = (clone $query)->orderBy('tanggal', 'desc')
             ->orderBy('jam_datang', 'desc')
             ->paginate(25)
             ->withQueryString();
 
-        $totalHadir = (clone $query)->count();
-        $totalSelesai = (clone $query)->whereNotNull('jam_pulang')->count();
-        $totalAktifMengajar = (clone $query)->whereNotNull('jam_datang')->whereNull('jam_pulang')->count();
+        $statAgg = (clone $query)->selectRaw('
+            COUNT(*) as total_hadir,
+            COALESCE(SUM(CASE WHEN jam_pulang IS NOT NULL THEN 1 ELSE 0 END), 0) as total_selesai,
+            COALESCE(SUM(CASE WHEN jam_datang IS NOT NULL AND jam_pulang IS NULL THEN 1 ELSE 0 END), 0) as total_aktif_mengajar
+        ')->first();
 
-        // Hitung rata-rata durasi mengajar dalam menit
-        $durasiList = (clone $query)->whereNotNull('jam_datang')->whereNotNull('jam_pulang')->get();
-        $totalMenit = 0;
-        foreach ($durasiList as $log) {
-            if ($log->jam_datang && $log->jam_pulang) {
-                $totalMenit += $log->jam_datang->diffInMinutes($log->jam_pulang);
-            }
-        }
-        $avgDurasi = $durasiList->count() > 0 ? round($totalMenit / $durasiList->count()) : 0;
+        $totalHadir = (int) ($statAgg?->total_hadir ?? 0);
+        $totalSelesai = (int) ($statAgg?->total_selesai ?? 0);
+        $totalAktifMengajar = (int) ($statAgg?->total_aktif_mengajar ?? 0);
 
-        $daftarGuru = Guru::where('is_active', true)
+        $daftarGuru = Guru::query()
+            ->select(['id', 'nama', 'no_pegawai', 'jenjang'])
+            ->where('is_active', true)
             ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
             ->orderBy('nama', 'asc')
             ->get();
 
         $rekapBulananGuru = collect();
+        $durasiSource = collect();
+
         if (! $isGuru) {
             $rekapRows = (clone $query)
                 ->select(['id', 'guru_id', 'tanggal', 'jam_datang', 'jam_pulang', 'status_validasi', 'is_manual_override'])
                 ->with('guru:id,nama,jenjang')
                 ->get();
+
+            $durasiSource = $rekapRows->filter(fn ($log) => $log->jam_datang && $log->jam_pulang);
 
             $rekapBulananGuru = $rekapRows
                 ->groupBy(fn ($item) => $item->tanggal ? $item->tanggal->format('Y-m') : 'lainnya')
@@ -495,7 +519,22 @@ class PresensiController extends Controller
                     ];
                 })
                 ->values();
+        } else {
+            $durasiSource = (clone $query)
+                ->whereNotNull('jam_datang')
+                ->whereNotNull('jam_pulang')
+                ->get(['jam_datang', 'jam_pulang']);
         }
+
+        $totalMenit = 0;
+        $durasiCount = 0;
+        foreach ($durasiSource as $log) {
+            if ($log->jam_datang && $log->jam_pulang) {
+                $totalMenit += $log->jam_datang->diffInMinutes($log->jam_pulang);
+                $durasiCount++;
+            }
+        }
+        $avgDurasi = $durasiCount > 0 ? round($totalMenit / $durasiCount) : 0;
 
         $currentCabang = $context['currentCabang'];
 

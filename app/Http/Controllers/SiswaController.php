@@ -66,7 +66,7 @@ class SiswaController extends Controller
 
         $siswaList = $query->orderBy('nama', 'asc')->paginate(15)->withQueryString();
 
-        // Rekapitulasi Statistik
+        // Rekapitulasi Statistik (1 query agregat)
         $baseStatQuery = Siswa::query();
         if ($request->filled('cabang_id')) {
             $baseStatQuery->where('cabang_id', $request->query('cabang_id'));
@@ -74,17 +74,27 @@ class SiswaController extends Controller
             $baseStatQuery->where('cabang_id', $cabangId);
         }
 
-        $totalSiswa = (clone $baseStatQuery)->count();
-        $totalAktif = (clone $baseStatQuery)->where('status', 'aktif')->count();
-        $totalBelumAdaGuru = (clone $baseStatQuery)->where('status', 'aktif')->whereNull('guru_id')->count();
-        $totalCuti = (clone $baseStatQuery)->where('status', 'cuti')->count();
-        $totalKeluar = (clone $baseStatQuery)->where('status', 'keluar')->count();
+        $statAgg = $baseStatQuery->selectRaw("
+            COUNT(*) as total_siswa,
+            COALESCE(SUM(CASE WHEN status = 'aktif' THEN 1 ELSE 0 END), 0) as total_aktif,
+            COALESCE(SUM(CASE WHEN status = 'aktif' AND guru_id IS NULL THEN 1 ELSE 0 END), 0) as total_belum_ada_guru,
+            COALESCE(SUM(CASE WHEN status = 'cuti' THEN 1 ELSE 0 END), 0) as total_cuti,
+            COALESCE(SUM(CASE WHEN status = 'keluar' THEN 1 ELSE 0 END), 0) as total_keluar,
+            COALESCE(SUM(CASE WHEN status = 'aktif' AND jenjang = 'TK' THEN 1 ELSE 0 END), 0) as count_tk,
+            COALESCE(SUM(CASE WHEN status = 'aktif' AND jenjang = 'SD' THEN 1 ELSE 0 END), 0) as count_sd,
+            COALESCE(SUM(CASE WHEN status = 'aktif' AND jenjang = 'SMP' THEN 1 ELSE 0 END), 0) as count_smp,
+            COALESCE(SUM(CASE WHEN status = 'aktif' AND jenjang = 'SMA_SMK' THEN 1 ELSE 0 END), 0) as count_sma
+        ")->first();
 
-        // Breakdown per jenjang
-        $countTk = (clone $baseStatQuery)->where('status', 'aktif')->where('jenjang', 'TK')->count();
-        $countSd = (clone $baseStatQuery)->where('status', 'aktif')->where('jenjang', 'SD')->count();
-        $countSmp = (clone $baseStatQuery)->where('status', 'aktif')->where('jenjang', 'SMP')->count();
-        $countSma = (clone $baseStatQuery)->where('status', 'aktif')->where('jenjang', 'SMA_SMK')->count();
+        $totalSiswa = (int) ($statAgg?->total_siswa ?? 0);
+        $totalAktif = (int) ($statAgg?->total_aktif ?? 0);
+        $totalBelumAdaGuru = (int) ($statAgg?->total_belum_ada_guru ?? 0);
+        $totalCuti = (int) ($statAgg?->total_cuti ?? 0);
+        $totalKeluar = (int) ($statAgg?->total_keluar ?? 0);
+        $countTk = (int) ($statAgg?->count_tk ?? 0);
+        $countSd = (int) ($statAgg?->count_sd ?? 0);
+        $countSmp = (int) ($statAgg?->count_smp ?? 0);
+        $countSma = (int) ($statAgg?->count_sma ?? 0);
 
         // Daftar Guru Cabang untuk dropdown penugasan / form
         $daftarGuru = Guru::withCount(['siswa' => fn ($q) => $q->where('status', 'aktif')])

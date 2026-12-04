@@ -34,8 +34,17 @@ class AuditController extends Controller
 
         $logs = $query->paginate(20)->withQueryString();
 
-        $totalLogs = AuditLog::count();
-        $todayLogs = AuditLog::whereDate('created_at', Carbon::today())->count();
+        $todayStart = Carbon::today()->toDateTimeString();
+        $tomorrowStart = Carbon::tomorrow()->toDateTimeString();
+        $logAgg = AuditLog::query()
+            ->selectRaw(
+                'COUNT(*) as total_logs, COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END), 0) as today_logs',
+                [$todayStart, $tomorrowStart]
+            )
+            ->first();
+
+        $totalLogs = (int) ($logAgg?->total_logs ?? 0);
+        $todayLogs = (int) ($logAgg?->today_logs ?? 0);
         $totalUsersLogged = AuditLog::distinct('user_nama')->count('user_nama');
 
         $currentCabang = $context['currentCabang'];

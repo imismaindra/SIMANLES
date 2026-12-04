@@ -15,8 +15,10 @@ use App\Models\User;
 use App\Services\CabangContextService;
 use App\Services\PresensiService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class AdminDashboardController extends Controller
 {
@@ -24,7 +26,7 @@ class AdminDashboardController extends Controller
      * Display the official LKP Sang Siroju Lillah Multi-Cabang Admin Dashboard.
      * Follows KONSEP_SISTEM_MANAJEMEN_LES.md specification.
      */
-    public function index(Request $request, PresensiService $presensiService): View
+    public function index(Request $request, PresensiService $presensiService): View|RedirectResponse
     {
         $user = $request->user();
         $viewRole = $request->query('role', $user?->role === 'pusat' ? 'pusat' : 'cabang'); // 'cabang' | 'pusat'
@@ -39,67 +41,20 @@ class AdminDashboardController extends Controller
             return $this->pusat($request, app(CabangContextService::class));
         }
 
-        // 1. Ambil Data Cabang
-        $cabangs = Cabang::withCount(['siswa' => fn ($q) => $q->where('status', 'aktif')])
-            ->get();
+        // 1. Ambil Data Cabang melalui CabangContextService (sudah batch & memoized)
+        $context = app(CabangContextService::class)->getContext($request);
+        $daftarCabang = $context['daftarCabang'];
+        $currentCabang = $context['currentCabang'];
+        $cabangId = $context['cabangId'];
 
-        if ($cabangs->isEmpty()) {
-            // Fallback default jika database kosong
-            $selectedCabang = [
-                'id' => 'cab-ponokawan',
-                'kode' => 'CAB-PNK',
-                'nama' => 'Cabang Ponokawan',
-                'alamat' => 'Jl. Raya Ponokawan No. 12, Krian, Sidoarjo',
-                'pimpinan' => 'Pimpinan Cabang Ponokawan',
-                'status' => 'aktif',
-                'siswa_aktif' => 80,
-                'guru_aktif' => 12,
-                'kas_bersih' => 12550000,
-                'utilisasi_slot' => 97.2,
-            ];
-            $daftarCabang = [$selectedCabang];
-            $currentCabang = $selectedCabang;
-            $cabangId = 'cab-ponokawan';
-        } else {
-            $matched = $cabangs->first(fn ($c) => $c->kode === $selectedCabangParam || $c->id === $selectedCabangParam)
-                ?? $cabangs->firstWhere('id', 'cab-ponokawan')
-                ?? $cabangs->first();
-            $cabangId = $matched->id;
-
-            $daftarCabang = $cabangs->map(function ($c) {
-                $guruCount = $c->guru()->count();
-                $siswaCount = $c->siswa_count;
-                $slotTotal = max(1, $guruCount * 6);
-                $utilisasi = round(($siswaCount / $slotTotal) * 100, 1);
-                $kasMasuk = (float) Transaksi::where('cabang_id', $c->id)->where('tipe', 'masuk')->sum('nominal');
-                $kasKeluar = (float) Transaksi::where('cabang_id', $c->id)->where('tipe', 'keluar')->sum('nominal');
-                $pimpinanUser = User::where('cabang_id', $c->id)->where('role', 'cabang')->first();
-
-                return [
-                    'id' => $c->id,
-                    'kode' => $c->kode,
-                    'nama' => $c->nama,
-                    'alamat' => $c->alamat,
-                    'pimpinan' => $pimpinanUser ? $pimpinanUser->name : 'Pimpinan '.$c->nama,
-                    'status' => $c->status,
-                    'siswa_aktif' => $siswaCount,
-                    'guru_aktif' => $guruCount,
-                    'kas_bersih' => $kasMasuk - $kasKeluar,
-                    'utilisasi_slot' => min(100.0, $utilisasi),
-                ];
-            })->all();
-
-            $currentCabang = collect($daftarCabang)->firstWhere('id', $cabangId) ?? $daftarCabang[0];
-        }
-
-        // 2. Master Tarif SPP Global & Biaya Pendaftaran
-        $tarifSpps = TarifSpp::all();
-        if ($tarifSpps->isNotEmpty()) {
-            $masterTarifSpp = $tarifSpps->map(fn ($t) => [
-                'jenjang' => $t->jenjang,
-                'kelas_label' => "Kelas {$t->kelas_min} s/d {$t->kelas_max}",
-                'nominal' => (float) $t->nominal,
-            ])->all();
+        // 2. Master Tarif SPP Global & Biaya Pendaftaran (cached)
+        $tarifSpps = TarifSpp::getAllCached();
+        if (! empty($tarifSpps)) {
+            $masterTarifSpp = array_map(fn (array $t): array => [
+                'jenjang' => $t['jenjang'],
+                'kelas_label' => "Kelas {$t['kelas_min']} s/d {$t['kelas_max']}",
+                'nominal' => (float) $t['nominal'],
+            ], $tarifSpps);
         } else {
             $masterTarifSpp = [
                 ['jenjang' => 'TK', 'kelas_label' => 'Kelas 0 (TK A & TK B)', 'nominal' => 150000],
@@ -111,31 +66,66 @@ class AdminDashboardController extends Controller
 
         $biayaPendaftaranBaku = (float) Setting::get('biaya_pendaftaran', '100000');
 
-        // 3. KPI Ringkasan Cabang
-        $totalSiswaAktif = Siswa::where('cabang_id', $cabangId)->where('status', 'aktif')->count();
-        $unassignedCount = Siswa::where('cabang_id', $cabangId)->where('status', 'aktif')->whereNull('guru_id')->count();
-        $tkCount = Siswa::where('cabang_id', $cabangId)->where('status', 'aktif')->where('jenjang', 'TK')->count();
-        $sdCount = Siswa::where('cabang_id', $cabangId)->where('status', 'aktif')->where('jenjang', 'SD')->count();
-        $smpCount = Siswa::where('cabang_id', $cabangId)->where('status', 'aktif')->where('jenjang', 'SMP')->count();
-        $smaCount = Siswa::where('cabang_id', $cabangId)->where('status', 'aktif')->where('jenjang', 'SMA_SMK')->count();
+        // 3. KPI Ringkasan Cabang (1 query agregat per tabel)
+        $siswaAgg = Siswa::query()
+            ->where('cabang_id', $cabangId)
+            ->where('status', 'aktif')
+            ->selectRaw("
+                COUNT(*) as total,
+                COALESCE(SUM(CASE WHEN guru_id IS NULL THEN 1 ELSE 0 END), 0) as unassigned,
+                COALESCE(SUM(CASE WHEN jenjang = 'TK' THEN 1 ELSE 0 END), 0) as tk,
+                COALESCE(SUM(CASE WHEN jenjang = 'SD' THEN 1 ELSE 0 END), 0) as sd,
+                COALESCE(SUM(CASE WHEN jenjang = 'SMP' THEN 1 ELSE 0 END), 0) as smp,
+                COALESCE(SUM(CASE WHEN jenjang = 'SMA_SMK' THEN 1 ELSE 0 END), 0) as sma_smk
+            ")
+            ->first();
 
-        $branchGurus = Guru::where('is_active', true)->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))->get();
+        $totalSiswaAktif = (int) ($siswaAgg?->total ?? 0);
+        $unassignedCount = (int) ($siswaAgg?->unassigned ?? 0);
+        $tkCount = (int) ($siswaAgg?->tk ?? 0);
+        $sdCount = (int) ($siswaAgg?->sd ?? 0);
+        $smpCount = (int) ($siswaAgg?->smp ?? 0);
+        $smaCount = (int) ($siswaAgg?->sma_smk ?? 0);
+
+        $branchGurus = Guru::with(['guruJenjang'])
+            ->withCount(['siswa as active_students_count' => fn ($q) => $q->where('status', 'aktif')])
+            ->where('is_active', true)
+            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
+            ->get();
+
         $totalGuru = $branchGurus->count();
         $kapasitasSlotTotal = $totalGuru * 6;
-        $slotTerpakai = Siswa::whereIn('guru_id', $branchGurus->pluck('id'))->where('status', 'aktif')->count();
+        $slotTerpakai = (int) $branchGurus->sum('active_students_count');
         $slotTersedia = max(0, $kapasitasSlotTotal - $slotTerpakai);
 
         $guruPenuhCount = $branchGurus->filter(fn ($g) => $g->active_students_count >= 6)->count();
         $guruTersediaCount = max(0, $totalGuru - $guruPenuhCount);
 
-        $kasMasukBulanIni = (float) Transaksi::where('cabang_id', $cabangId)->where('tipe', 'masuk')->sum('nominal');
-        $kasKeluarBulanIni = (float) Transaksi::where('cabang_id', $cabangId)->where('tipe', 'keluar')->sum('nominal');
+        $kasAgg = Transaksi::query()
+            ->where('cabang_id', $cabangId)
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN tipe = 'masuk' THEN nominal ELSE 0 END), 0) as masuk,
+                COALESCE(SUM(CASE WHEN tipe = 'keluar' THEN nominal ELSE 0 END), 0) as keluar
+            ")
+            ->first();
 
-        $sppTerbayar = PembayaranSpp::where('cabang_id', $cabangId)->where('status', 'lunas')->count();
-        $sppTertunggak = PembayaranSpp::where('cabang_id', $cabangId)->where('status', 'belum_bayar')->count();
-        $nominalTertunggak = (float) PembayaranSpp::where('cabang_id', $cabangId)->where('status', 'belum_bayar')->sum('nominal');
+        $kasMasukBulanIni = (float) ($kasAgg?->masuk ?? 0);
+        $kasKeluarBulanIni = (float) ($kasAgg?->keluar ?? 0);
 
-        $presensiSummary = app(PresensiService::class)->getHariIniSummary($cabangId);
+        $sppAgg = PembayaranSpp::query()
+            ->where('cabang_id', $cabangId)
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN status = 'lunas' THEN 1 ELSE 0 END), 0) as terbayar,
+                COALESCE(SUM(CASE WHEN status = 'belum_bayar' THEN 1 ELSE 0 END), 0) as tertunggak,
+                COALESCE(SUM(CASE WHEN status = 'belum_bayar' THEN nominal ELSE 0 END), 0) as nominal_tertunggak
+            ")
+            ->first();
+
+        $sppTerbayar = (int) ($sppAgg?->terbayar ?? 0);
+        $sppTertunggak = (int) ($sppAgg?->tertunggak ?? 0);
+        $nominalTertunggak = (float) ($sppAgg?->nominal_tertunggak ?? 0);
+
+        $presensiSummary = $presensiService->getHariIniSummary($cabangId);
 
         $kpi = [
             'siswa_aktif' => [
@@ -174,37 +164,13 @@ class AdminDashboardController extends Controller
             ],
         ];
 
-        // 3b. Data Grafik & Analisis Tren Penting
-        $chartMonths = [];
-        $chartKasMasuk = [];
-        $chartKasKeluar = [];
-
-        for ($i = 5; $i >= 0; $i--) {
-            $monthDate = Carbon::now()->subMonths($i);
-            $chartMonths[] = $monthDate->translatedFormat('M Y');
-
-            $masuk = (float) Transaksi::where('cabang_id', $cabangId)
-                ->where('tipe', 'masuk')
-                ->whereYear('tanggal', $monthDate->year)
-                ->whereMonth('tanggal', $monthDate->month)
-                ->sum('nominal');
-
-            $keluar = (float) Transaksi::where('cabang_id', $cabangId)
-                ->where('tipe', 'keluar')
-                ->whereYear('tanggal', $monthDate->year)
-                ->whereMonth('tanggal', $monthDate->month)
-                ->sum('nominal');
-
-            if ($masuk == 0 && $keluar == 0) {
-                // Estimasi proporsional jika basis data historis baru dibuat
-                $factor = 0.78 + ((5 - $i) * 0.044);
-                $masuk = round(($kasMasukBulanIni ?: 26850000) * $factor);
-                $keluar = round(($kasKeluarBulanIni ?: 14850000) * $factor);
-            }
-
-            $chartKasMasuk[] = $masuk;
-            $chartKasKeluar[] = $keluar;
-        }
+        // 3b. Data Grafik & Analisis Tren Penting (1 query agregat untuk 6 bulan)
+        [$chartMonths, $chartKasMasuk, $chartKasKeluar] = $this->fetchSixMonthCashflowTrend(
+            cabangId: $cabangId,
+            estimateWhenEmpty: true,
+            fallbackMasuk: $kasMasukBulanIni,
+            fallbackKeluar: $kasKeluarBulanIni
+        );
 
         $chartJenjangLabels = ['TK', 'SD', 'SMP', 'SMA/SMK'];
         $chartJenjangSeries = [
@@ -419,7 +385,7 @@ class AdminDashboardController extends Controller
      * Dashboard Konsolidasi Seluruh Cabang (Khusus Admin Pusat / Pengelola Utama).
      * Menyajikan rekonsiliasi data siswa, kapasitas guru, keuangan kas, dan performa semua cabang.
      */
-    public function pusat(Request $request, CabangContextService $contextService): View
+    public function pusat(Request $request, CabangContextService $contextService): View|RedirectResponse
     {
         $user = $request->user();
         if ($user && $user->role !== 'pusat') {
@@ -431,61 +397,129 @@ class AdminDashboardController extends Controller
         $currentCabang = $context['currentCabang'];
         $viewRole = 'pusat';
 
-        $allCabangModels = Cabang::with([
-            'siswa' => fn ($q) => $q->whereNull('deleted_at'),
-            'guru',
-            'transaksi',
-            'pembayaranSpp',
-            'absensi',
-        ])->get();
+        $cabangs = Cabang::orderBy('nama')->get();
 
         $now = now();
         $currentMonth = $now->month;
         $currentYear = $now->year;
+        $monthStart = $now->copy()->startOfMonth()->toDateString();
+        $nextMonthStart = $now->copy()->startOfMonth()->addMonth()->toDateString();
+        $todayDate = $now->toDateString();
+        $tomorrowDate = $now->copy()->addDay()->toDateString();
 
-        // 1. Per-Cabang Detail Report & Metrics
-        $cabangReports = $allCabangModels->map(function ($c) use ($currentMonth, $currentYear, $now) {
-            $siswaAktif = $c->siswa->where('status', 'aktif');
-            $siswaCuti = $c->siswa->where('status', 'cuti');
-            $siswaAntre = $siswaAktif->whereNull('guru_id');
+        // 1. Agregat SQL per cabang (menghindari hidrasi ribuan model ke memori)
+        $siswaByCabang = Siswa::query()
+            ->selectRaw("
+                cabang_id,
+                COALESCE(SUM(CASE WHEN status = 'aktif' THEN 1 ELSE 0 END), 0) as siswa_aktif,
+                COALESCE(SUM(CASE WHEN status = 'cuti' THEN 1 ELSE 0 END), 0) as siswa_cuti,
+                COALESCE(SUM(CASE WHEN status = 'aktif' AND guru_id IS NULL THEN 1 ELSE 0 END), 0) as siswa_antre,
+                COALESCE(SUM(CASE WHEN status = 'aktif' AND guru_id IS NOT NULL THEN 1 ELSE 0 END), 0) as slot_terpakai,
+                COALESCE(SUM(CASE WHEN status = 'aktif' AND jenjang = 'TK' THEN 1 ELSE 0 END), 0) as jenjang_tk,
+                COALESCE(SUM(CASE WHEN status = 'aktif' AND jenjang = 'SD' THEN 1 ELSE 0 END), 0) as jenjang_sd,
+                COALESCE(SUM(CASE WHEN status = 'aktif' AND jenjang = 'SMP' THEN 1 ELSE 0 END), 0) as jenjang_smp,
+                COALESCE(SUM(CASE WHEN status = 'aktif' AND jenjang = 'SMA_SMK' THEN 1 ELSE 0 END), 0) as jenjang_sma
+            ")
+            ->groupBy('cabang_id')
+            ->get()
+            ->keyBy('cabang_id');
 
-            $guruCount = $c->guru->count();
+        $guruCountByCabang = DB::table('guru_cabang')
+            ->selectRaw('cabang_id, COUNT(*) as total')
+            ->groupBy('cabang_id')
+            ->pluck('total', 'cabang_id');
+
+        $fullGuruIds = Siswa::query()
+            ->where('status', 'aktif')
+            ->whereNotNull('guru_id')
+            ->groupBy('guru_id')
+            ->havingRaw('COUNT(*) >= 6')
+            ->pluck('guru_id')
+            ->all();
+
+        $guruFullCountByCabang = ! empty($fullGuruIds)
+            ? DB::table('guru_cabang')
+                ->whereIn('guru_id', $fullGuruIds)
+                ->selectRaw('cabang_id, COUNT(*) as total')
+                ->groupBy('cabang_id')
+                ->pluck('total', 'cabang_id')
+            : collect();
+
+        $kasByCabang = Transaksi::query()
+            ->selectRaw(
+                "cabang_id,
+                COALESCE(SUM(CASE WHEN tipe = 'masuk' THEN nominal ELSE 0 END), 0) as masuk_total,
+                COALESCE(SUM(CASE WHEN tipe = 'keluar' THEN nominal ELSE 0 END), 0) as keluar_total,
+                COALESCE(SUM(CASE WHEN tipe = 'masuk' AND tanggal >= ? AND tanggal < ? THEN nominal ELSE 0 END), 0) as masuk_bulan_ini,
+                COALESCE(SUM(CASE WHEN tipe = 'keluar' AND tanggal >= ? AND tanggal < ? THEN nominal ELSE 0 END), 0) as keluar_bulan_ini",
+                [$monthStart, $nextMonthStart, $monthStart, $nextMonthStart]
+            )
+            ->groupBy('cabang_id')
+            ->get()
+            ->keyBy('cabang_id');
+
+        $sppByCabang = PembayaranSpp::query()
+            ->where('bulan', $currentMonth)
+            ->where('tahun', $currentYear)
+            ->selectRaw("
+                cabang_id,
+                COALESCE(SUM(CASE WHEN status = 'lunas' THEN nominal ELSE 0 END), 0) as lunas_nominal,
+                COALESCE(SUM(CASE WHEN status = 'belum_bayar' THEN nominal ELSE 0 END), 0) as piutang_nominal,
+                COALESCE(SUM(CASE WHEN status = 'lunas' THEN 1 ELSE 0 END), 0) as lunas_count,
+                COALESCE(SUM(CASE WHEN status = 'belum_bayar' THEN 1 ELSE 0 END), 0) as belum_count
+            ")
+            ->groupBy('cabang_id')
+            ->get()
+            ->keyBy('cabang_id');
+
+        $absensiTodayByCabang = DB::table('absensi')
+            ->where('tanggal', '>=', $todayDate)
+            ->where('tanggal', '<', $tomorrowDate)
+            ->where('status', 'hadir')
+            ->selectRaw('cabang_id, COUNT(*) as total')
+            ->groupBy('cabang_id')
+            ->pluck('total', 'cabang_id');
+
+        $pimpinanByCabang = User::query()
+            ->where('role', 'cabang')
+            ->whereNotNull('cabang_id')
+            ->get(['id', 'name', 'cabang_id'])
+            ->keyBy('cabang_id');
+
+        $cabangReports = $cabangs->map(function ($c) use (
+            $siswaByCabang,
+            $guruCountByCabang,
+            $guruFullCountByCabang,
+            $kasByCabang,
+            $sppByCabang,
+            $absensiTodayByCabang,
+            $pimpinanByCabang
+        ) {
+            $siswaRow = $siswaByCabang->get($c->id);
+            $siswaAktif = (int) ($siswaRow?->siswa_aktif ?? 0);
+            $siswaCuti = (int) ($siswaRow?->siswa_cuti ?? 0);
+            $siswaAntre = (int) ($siswaRow?->siswa_antre ?? 0);
+            $slotTerpakai = (int) ($siswaRow?->slot_terpakai ?? 0);
+
+            $guruCount = (int) ($guruCountByCabang[$c->id] ?? 0);
             $slotTotal = max(1, $guruCount * 6);
-            $slotTerpakai = $siswaAktif->whereNotNull('guru_id')->count();
             $slotSisa = max(0, $slotTotal - $slotTerpakai);
             $utilisasi = round(($slotTerpakai / $slotTotal) * 100, 1);
+            $guruFullCount = (int) ($guruFullCountByCabang[$c->id] ?? 0);
 
-            $guruFullCount = $c->guru->filter(function ($g) {
-                return $g->siswa()->where('status', 'aktif')->count() >= 6;
-            })->count();
+            $kasRow = $kasByCabang->get($c->id);
+            $kasMasukBulanIni = (float) ($kasRow?->masuk_bulan_ini ?? 0);
+            $kasKeluarBulanIni = (float) ($kasRow?->keluar_bulan_ini ?? 0);
+            $saldoKas = (float) ($kasRow?->masuk_total ?? 0) - (float) ($kasRow?->keluar_total ?? 0);
 
-            // Keuangan Kas
-            $kasMasukBulanIni = (float) $c->transaksi->where('tipe', 'masuk')
-                ->filter(fn ($t) => $t->tanggal && Carbon::parse($t->tanggal)->month === $currentMonth && Carbon::parse($t->tanggal)->year === $currentYear)
-                ->sum('nominal');
+            $sppRow = $sppByCabang->get($c->id);
+            $sppLunasNominal = (float) ($sppRow?->lunas_nominal ?? 0);
+            $sppPiutangNominal = (float) ($sppRow?->piutang_nominal ?? 0);
+            $sppLunasCount = (int) ($sppRow?->lunas_count ?? 0);
+            $sppBelumCount = (int) ($sppRow?->belum_count ?? 0);
 
-            $kasKeluarBulanIni = (float) $c->transaksi->where('tipe', 'keluar')
-                ->filter(fn ($t) => $t->tanggal && Carbon::parse($t->tanggal)->month === $currentMonth && Carbon::parse($t->tanggal)->year === $currentYear)
-                ->sum('nominal');
-
-            $kasMasukTotal = (float) $c->transaksi->where('tipe', 'masuk')->sum('nominal');
-            $kasKeluarTotal = (float) $c->transaksi->where('tipe', 'keluar')->sum('nominal');
-            $saldoKas = $kasMasukTotal - $kasKeluarTotal;
-
-            // SPP Bulan Ini
-            $sppBulanIni = $c->pembayaranSpp->filter(fn ($p) => $p->bulan == $currentMonth && $p->tahun == $currentYear);
-            $sppLunasNominal = (float) $sppBulanIni->where('status', 'lunas')->sum('nominal');
-            $sppPiutangNominal = (float) $sppBulanIni->where('status', 'belum_bayar')->sum('nominal');
-            $sppLunasCount = $sppBulanIni->where('status', 'lunas')->count();
-            $sppBelumCount = $sppBulanIni->where('status', 'belum_bayar')->count();
-
-            // Presensi Guru Hari Ini
-            $todayDate = $now->toDateString();
-            $absensiToday = $c->absensi->filter(fn ($a) => $a->tanggal && Carbon::parse($a->tanggal)->toDateString() === $todayDate);
-            $guruHadirToday = $absensiToday->where('status', 'hadir')->count();
-
-            // Pimpinan Cabang
-            $pimpinanUser = User::where('cabang_id', $c->id)->where('role', 'cabang')->first();
+            $guruHadirToday = (int) ($absensiTodayByCabang[$c->id] ?? 0);
+            $pimpinanUser = $pimpinanByCabang->get($c->id);
 
             return [
                 'id' => $c->id,
@@ -494,13 +528,13 @@ class AdminDashboardController extends Controller
                 'alamat' => $c->alamat,
                 'status' => $c->status,
                 'pimpinan' => $pimpinanUser ? $pimpinanUser->name : 'Pimpinan '.$c->nama,
-                'siswa_aktif' => $siswaAktif->count(),
-                'siswa_cuti' => $siswaCuti->count(),
-                'siswa_antre' => $siswaAntre->count(),
-                'jenjang_tk' => $siswaAktif->where('jenjang', 'TK')->count(),
-                'jenjang_sd' => $siswaAktif->where('jenjang', 'SD')->count(),
-                'jenjang_smp' => $siswaAktif->where('jenjang', 'SMP')->count(),
-                'jenjang_sma' => $siswaAktif->where('jenjang', 'SMA_SMK')->count(),
+                'siswa_aktif' => $siswaAktif,
+                'siswa_cuti' => $siswaCuti,
+                'siswa_antre' => $siswaAntre,
+                'jenjang_tk' => (int) ($siswaRow?->jenjang_tk ?? 0),
+                'jenjang_sd' => (int) ($siswaRow?->jenjang_sd ?? 0),
+                'jenjang_smp' => (int) ($siswaRow?->jenjang_smp ?? 0),
+                'jenjang_sma' => (int) ($siswaRow?->jenjang_sma ?? 0),
                 'guru_count' => $guruCount,
                 'guru_full_count' => $guruFullCount,
                 'slot_total' => $slotTotal,
@@ -554,32 +588,8 @@ class AdminDashboardController extends Controller
             'SMA_SMK' => $cabangReports->sum('jenjang_sma'),
         ];
 
-        // 3. Consolidated 6-Months Chart (Trend Keuangan Gabungan)
-        $chartKonsolidasiBulan = [];
-        $chartKonsolidasiMasuk = [];
-        $chartKonsolidasiKeluar = [];
-
-        for ($i = 5; $i >= 0; $i--) {
-            $monthDate = Carbon::now()->subMonths($i);
-            $mLabel = $monthDate->translatedFormat('M Y');
-            $chartKonsolidasiBulan[] = $mLabel;
-
-            $m = $monthDate->month;
-            $y = $monthDate->year;
-
-            $masuk = (float) Transaksi::where('tipe', 'masuk')
-                ->whereMonth('tanggal', $m)
-                ->whereYear('tanggal', $y)
-                ->sum('nominal');
-
-            $keluar = (float) Transaksi::where('tipe', 'keluar')
-                ->whereMonth('tanggal', $m)
-                ->whereYear('tanggal', $y)
-                ->sum('nominal');
-
-            $chartKonsolidasiMasuk[] = round($masuk, 2);
-            $chartKonsolidasiKeluar[] = round($keluar, 2);
-        }
+        // 3. Consolidated 6-Months Chart (1 query agregat)
+        [$chartKonsolidasiBulan, $chartKonsolidasiMasuk, $chartKonsolidasiKeluar] = $this->fetchSixMonthCashflowTrend();
 
         // 4. Comparison Chart per Cabang
         $chartCabangLabels = $cabangReports->pluck('nama')->toArray();
@@ -644,5 +654,71 @@ class AdminDashboardController extends Controller
             'chartKasPerCabang',
             'operationalInsights'
         ));
+    }
+
+    /**
+     * Hitung tren kas masuk dan keluar 6 bulan terakhir dalam 1 query agregat.
+     *
+     * @return array{0: list<string>, 1: list<float>, 2: list<float>}
+     */
+    private function fetchSixMonthCashflowTrend(
+        ?string $cabangId = null,
+        bool $estimateWhenEmpty = false,
+        float $fallbackMasuk = 0.0,
+        float $fallbackKeluar = 0.0
+    ): array {
+        $months = [];
+        $masukSeries = [];
+        $keluarSeries = [];
+
+        $buckets = [];
+        $selectExprs = [];
+        $bindings = [];
+
+        for ($i = 5; $i >= 0; $i--) {
+            $monthDate = Carbon::now()->startOfMonth()->subMonths($i);
+            $monthStart = $monthDate->toDateString();
+            $nextMonthStart = (clone $monthDate)->addMonth()->toDateString();
+            $months[] = $monthDate->translatedFormat('M Y');
+
+            $selectExprs[] = "COALESCE(SUM(CASE WHEN tipe = 'masuk' AND tanggal >= ? AND tanggal < ? THEN nominal ELSE 0 END), 0) as m_{$i}";
+            $bindings[] = $monthStart;
+            $bindings[] = $nextMonthStart;
+
+            $selectExprs[] = "COALESCE(SUM(CASE WHEN tipe = 'keluar' AND tanggal >= ? AND tanggal < ? THEN nominal ELSE 0 END), 0) as k_{$i}";
+            $bindings[] = $monthStart;
+            $bindings[] = $nextMonthStart;
+
+            $buckets[] = $i;
+        }
+
+        $rangeStart = Carbon::now()->startOfMonth()->subMonths(5)->toDateString();
+        $rangeEnd = Carbon::now()->startOfMonth()->addMonth()->toDateString();
+
+        $trendRow = Transaksi::query()
+            ->when($cabangId, fn ($q) => $q->where('cabang_id', $cabangId))
+            ->where('tanggal', '>=', $rangeStart)
+            ->where('tanggal', '<', $rangeEnd)
+            ->selectRaw(implode(', ', $selectExprs), $bindings)
+            ->first();
+
+        foreach ($buckets as $i) {
+            $masuk = (float) ($trendRow?->{"m_{$i}"} ?? 0);
+            $keluar = (float) ($trendRow?->{"k_{$i}"} ?? 0);
+
+            if ($estimateWhenEmpty && $masuk == 0 && $keluar == 0) {
+                $factor = 0.78 + ((5 - $i) * 0.044);
+                $masuk = round(($fallbackMasuk ?: 26850000) * $factor);
+                $keluar = round(($fallbackKeluar ?: 14850000) * $factor);
+            } else {
+                $masuk = round($masuk, 2);
+                $keluar = round($keluar, 2);
+            }
+
+            $masukSeries[] = $masuk;
+            $keluarSeries[] = $keluar;
+        }
+
+        return [$months, $masukSeries, $keluarSeries];
     }
 }

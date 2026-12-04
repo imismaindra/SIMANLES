@@ -31,13 +31,31 @@ class OrtuPortalController extends Controller
         ];
 
         if ($selectedAnak) {
+            $today = now()->toDateString();
+            $tomorrow = now()->copy()->addDay()->toDateString();
+
             $todayNote = CatatanBelajar::with('guru')
                 ->where('siswa_id', $selectedAnak->id)
-                ->whereDate('tanggal', now()->toDateString())
+                ->where('tanggal', '>=', $today)
+                ->where('tanggal', '<', $tomorrow)
                 ->first();
 
-            $allNotes = CatatanBelajar::where('siswa_id', $selectedAnak->id)->get();
-            $stats = $this->computeStats($allNotes);
+            $counts = CatatanBelajar::query()
+                ->where('siswa_id', $selectedAnak->id)
+                ->selectRaw('capaian, COUNT(*) as total')
+                ->groupBy('capaian')
+                ->pluck('total', 'capaian');
+
+            $stats = [
+                'total' => (int) $counts->sum(),
+                'sangat_baik' => (int) ($counts['sangat_baik'] ?? 0),
+                'baik' => (int) ($counts['baik'] ?? 0),
+                'cukup' => (int) ($counts['cukup'] ?? 0),
+                'perlu_pendampingan' => (int) ($counts['perlu_pendampingan'] ?? 0),
+                'sakit' => (int) ($counts['sakit'] ?? 0),
+                'izin' => (int) ($counts['izin'] ?? 0),
+                'tidak_masuk' => (int) ($counts['tidak_masuk'] ?? 0),
+            ];
         }
 
         return view('ortu.dashboard', compact(
@@ -75,7 +93,9 @@ class OrtuPortalController extends Controller
                 ->where('siswa_id', $selectedAnak->id);
 
             if ($selectedBulan) {
-                $query->whereMonth('tanggal', $selectedBulan)->whereYear('tanggal', $selectedTahun);
+                $monthStart = now()->setDate($selectedTahun, $selectedBulan, 1)->toDateString();
+                $nextMonthStart = now()->setDate($selectedTahun, $selectedBulan, 1)->addMonth()->toDateString();
+                $query->where('tanggal', '>=', $monthStart)->where('tanggal', '<', $nextMonthStart);
             }
 
             $catatanList = $query->orderBy('tanggal', 'desc')->orderBy('created_at', 'desc')->get();

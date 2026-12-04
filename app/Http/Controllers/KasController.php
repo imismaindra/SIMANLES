@@ -28,10 +28,15 @@ class KasController extends Controller
 
         $query = Transaksi::where('cabang_id', $cabangId);
 
-        if ($selectedTahun) {
-            $query->whereYear('tanggal', $selectedTahun);
-        }
-        if ($selectedBulan) {
+        if ($selectedTahun && $selectedBulan) {
+            $periodStart = Carbon::create($selectedTahun, $selectedBulan, 1)->startOfMonth();
+            $nextPeriodStart = (clone $periodStart)->addMonth();
+            $query->where('tanggal', '>=', $periodStart->toDateString())
+                ->where('tanggal', '<', $nextPeriodStart->toDateString());
+        } elseif ($selectedTahun) {
+            $query->where('tanggal', '>=', "{$selectedTahun}-01-01")
+                ->where('tanggal', '<', ($selectedTahun + 1).'-01-01');
+        } elseif ($selectedBulan) {
             $query->whereMonth('tanggal', $selectedBulan);
         }
         if ($selectedTipe !== 'semua' && in_array($selectedTipe, ['masuk', 'keluar'])) {
@@ -47,7 +52,13 @@ class KasController extends Controller
         $rekap = $service->getRekapLabaRugi($cabangId, $selectedBulan, $selectedTahun);
 
         // Kategori-kategori yang sudah ada di database untuk filter
-        $kategoriList = Transaksi::where('cabang_id', $cabangId)->pluck('kategori')->unique()->filter()->values()->all();
+        $kategoriList = Transaksi::where('cabang_id', $cabangId)
+            ->whereNotNull('kategori')
+            ->distinct()
+            ->pluck('kategori')
+            ->filter()
+            ->values()
+            ->all();
 
         $namaBulanList = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',

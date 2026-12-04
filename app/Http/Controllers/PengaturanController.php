@@ -53,6 +53,7 @@ class PengaturanController extends Controller
             TarifSpp::where('jenjang', $jenjang)->update(['nominal' => $nominal]);
         }
 
+        TarifSpp::clearCache();
         Setting::set('biaya_pendaftaran', (string) $validated['biaya_pendaftaran']);
 
         AuditService::log(

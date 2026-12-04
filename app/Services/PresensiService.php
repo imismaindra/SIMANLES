@@ -122,11 +122,13 @@ class PresensiService
         $cabangNama = $cabang ? $cabang->nama : 'Cabang';
 
         $today = Carbon::today()->toDateString();
+        $tomorrow = Carbon::tomorrow()->toDateString();
         $now = Carbon::now();
 
-        return DB::transaction(function () use ($guru, $qr, $cabangNama, $today, $now, $requestedTipe) {
+        return DB::transaction(function () use ($guru, $qr, $cabangNama, $today, $tomorrow, $now, $requestedTipe) {
             $absensi = Absensi::where('guru_id', $guru->id)
-                ->whereDate('tanggal', $today)
+                ->where('tanggal', '>=', $today)
+                ->where('tanggal', '<', $tomorrow)
                 ->lockForUpdate()
                 ->first();
 
@@ -247,9 +249,12 @@ class PresensiService
         ?string $keterangan = null
     ): Absensi {
         $guru = Guru::findOrFail($guruId);
+        $targetDate = Carbon::parse($tanggal)->toDateString();
+        $nextDate = Carbon::parse($tanggal)->addDay()->toDateString();
 
         $absensi = Absensi::where('guru_id', $guruId)
-            ->whereDate('tanggal', $tanggal)
+            ->where('tanggal', '>=', $targetDate)
+            ->where('tanggal', '<', $nextDate)
             ->first();
 
         $data = [
@@ -316,6 +321,7 @@ class PresensiService
     public function getHariIniSummary(string $cabangId): array
     {
         $today = Carbon::today()->toDateString();
+        $tomorrow = Carbon::tomorrow()->toDateString();
 
         $dayMap = [
             1 => 'Senin',
@@ -329,30 +335,34 @@ class PresensiService
         $todayHari = $dayMap[Carbon::today()->dayOfWeekIso] ?? 'Senin';
 
         // 1. Guru yang memiliki jadwal mengajar di cabang ini pada hari ini
-        $guruTerjadwalIds = Jadwal::where('cabang_id', $cabangId)
+        $totalGuruTerjadwal = (int) Jadwal::where('cabang_id', $cabangId)
             ->where('hari', $todayHari)
-            ->pluck('guru_id')
-            ->unique()
-            ->all();
-        $totalGuruTerjadwal = count($guruTerjadwalIds);
+            ->distinct()
+            ->count('guru_id');
 
         // 2. Total seluruh guru aktif yang teralokasi di cabang ini
-        $totalGuruCabang = Guru::where('is_active', true)->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))->count();
+        $totalGuruCabang = Guru::where('is_active', true)
+            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
+            ->count();
 
         // Jika ada jadwal terdaftar hari ini, gunakan total jadwal sebagai acuan target hadir
         // Jika belum ada jadwal yang disetting sama sekali, fallback ke total guru cabang
         $totalGuruBertugas = $totalGuruTerjadwal > 0 ? $totalGuruTerjadwal : $totalGuruCabang;
 
-        $absensiHariIni = Absensi::where('cabang_id', $cabangId)
-            ->whereDate('tanggal', $today)
-            ->get();
+        $absensiAgg = Absensi::where('cabang_id', $cabangId)
+            ->where('tanggal', '>=', $today)
+            ->where('tanggal', '<', $tomorrow)
+            ->selectRaw("
+                COUNT(jam_datang) as sudah_datang,
+                COUNT(jam_pulang) as sudah_pulang,
+                COALESCE(SUM(CASE WHEN status IN ('izin', 'sakit', 'alpa') THEN 1 ELSE 0 END), 0) as izin_sakit
+            ")
+            ->first();
 
-        $sudahDatang = $absensiHariIni->whereNotNull('jam_datang')->count();
-        $sudahPulang = $absensiHariIni->whereNotNull('jam_pulang')->count();
+        $sudahDatang = (int) ($absensiAgg?->sudah_datang ?? 0);
+        $sudahPulang = (int) ($absensiAgg?->sudah_pulang ?? 0);
         $sedangMengajar = max(0, $sudahDatang - $sudahPulang);
-
-        // Guru izin/sakit
-        $izinSakit = $absensiHariIni->whereIn('status', ['izin', 'sakit', 'alpa'])->count();
+        $izinSakit = (int) ($absensiAgg?->izin_sakit ?? 0);
 
         $belumHadir = max(0, $totalGuruBertugas - $sudahDatang - $izinSakit);
         $persentaseKehadiran = $totalGuruBertugas > 0 ? round(($sudahDatang / $totalGuruBertugas) * 100, 1) : 0.0;
@@ -390,9 +400,11 @@ class PresensiService
     {
         $guru = Guru::findOrFail($guruId);
         $today = Carbon::today()->toDateString();
+        $tomorrow = Carbon::tomorrow()->toDateString();
 
         $absensi = Absensi::where('guru_id', $guruId)
-            ->whereDate('tanggal', $today)
+            ->where('tanggal', '>=', $today)
+            ->where('tanggal', '<', $tomorrow)
             ->first();
 
         $hasDatang = ! empty($absensi?->jam_datang);

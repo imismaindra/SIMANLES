@@ -117,28 +117,30 @@ class AuthController extends Controller
             ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
 
         // 3. NIP tanpa tanda hubung / spasi (mis. nip3102 -> NIP-3102)
-        if ($compact !== '') {
+        if ($candidates->isEmpty() && $compact !== '') {
             User::whereNotNull('no_pegawai')
                 ->whereRaw("REPLACE(REPLACE(LOWER(no_pegawai), '-', ''), ' ', '') = ?", [$compact])
                 ->get()
                 ->each($pushUser);
 
-            Guru::with('user')
-                ->whereNotNull('no_pegawai')
-                ->whereRaw("REPLACE(REPLACE(LOWER(no_pegawai), '-', ''), ' ', '') = ?", [$compact])
-                ->get()
-                ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
+            if ($candidates->isEmpty()) {
+                Guru::with('user')
+                    ->whereNotNull('no_pegawai')
+                    ->whereRaw("REPLACE(REPLACE(LOWER(no_pegawai), '-', ''), ' ', '') = ?", [$compact])
+                    ->get()
+                    ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
+            }
         }
 
         // 4. Local-part email untuk akun guru/user tanpa domain (mis. nip3102 -> nip3102@...)
-        if (preg_match('/^[a-z0-9.+-]+$/', $normalized) === 1) {
+        if ($candidates->isEmpty() && preg_match('/^[a-z0-9.+-]+$/', $normalized) === 1) {
             User::whereRaw('LOWER(email) LIKE ?', [$normalized.'@%'])
                 ->get()
                 ->each($pushUser);
         }
 
         // 5. Nomor HP Guru
-        if ($digits !== '' && ! str_contains($identifier, '@')) {
+        if ($candidates->isEmpty() && $digits !== '' && ! str_contains($identifier, '@')) {
             Guru::with('user')
                 ->where('no_telp', $identifier)
                 ->orWhere('no_telp', $digits)
@@ -147,29 +149,33 @@ class AuthController extends Controller
         }
 
         // 6. Nama Guru (mis. "Bu Nida", "Nida", "bu nida")
-        $nameVariants = array_values(array_unique([
-            $normalized,
-            'bu '.$normalized,
-            'ibu '.$normalized,
-            'pak '.$normalized,
-            'bpk '.$normalized,
-            'ustadz '.$normalized,
-            'ustadzah '.$normalized,
-        ]));
+        if ($candidates->isEmpty()) {
+            $nameVariants = array_values(array_unique([
+                $normalized,
+                'bu '.$normalized,
+                'ibu '.$normalized,
+                'pak '.$normalized,
+                'bpk '.$normalized,
+                'ustadz '.$normalized,
+                'ustadzah '.$normalized,
+            ]));
 
-        User::where('role', 'guru')
-            ->where(function ($q) use ($nameVariants, $compact) {
-                $q->whereIn(DB::raw('LOWER(name)'), $nameVariants)
-                    ->orWhereRaw("REPLACE(LOWER(name), ' ', '') = ?", [$compact]);
-            })
-            ->get()
-            ->each($pushUser);
+            User::where('role', 'guru')
+                ->where(function ($q) use ($nameVariants, $compact) {
+                    $q->whereIn(DB::raw('LOWER(name)'), $nameVariants)
+                        ->orWhereRaw("REPLACE(LOWER(name), ' ', '') = ?", [$compact]);
+                })
+                ->get()
+                ->each($pushUser);
 
-        Guru::with('user')
-            ->whereIn(DB::raw('LOWER(nama)'), $nameVariants)
-            ->orWhereRaw("REPLACE(LOWER(nama), ' ', '') = ?", [$compact])
-            ->get()
-            ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
+            if ($candidates->isEmpty()) {
+                Guru::with('user')
+                    ->whereIn(DB::raw('LOWER(nama)'), $nameVariants)
+                    ->orWhereRaw("REPLACE(LOWER(nama), ' ', '') = ?", [$compact])
+                    ->get()
+                    ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
+            }
+        }
 
         // 7. Login Orang Tua via No. HP Ortu (auto-provision akun jika belum ada)
         if ($candidates->isEmpty() && $digits !== '' && ! str_contains($identifier, '@')) {

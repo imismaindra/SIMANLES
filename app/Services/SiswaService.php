@@ -115,31 +115,25 @@ class SiswaService
     public function kenaikanKelasMassal(?string $cabangId = null): array
     {
         return DB::transaction(function () use ($cabangId) {
-            $query = Siswa::where('status', 'aktif');
-            if ($cabangId) {
-                $query->where('cabang_id', $cabangId);
-            }
+            $baseQuery = fn () => Siswa::where('status', 'aktif')
+                ->when($cabangId, fn ($q) => $q->where('cabang_id', $cabangId));
 
-            $students = $query->get();
+            $graduated = $baseQuery()
+                ->where('kelas', '>=', 12)
+                ->update([
+                    'status' => 'keluar',
+                    'guru_id' => null,
+                ]);
+
             $promoted = 0;
-            $graduated = 0;
-
-            foreach ($students as $siswa) {
-                if ($siswa->kelas >= 12) {
-                    $siswa->update([
-                        'status' => 'keluar',
-                        'guru_id' => null,
-                    ]);
-                    $graduated++;
-                } else {
-                    $newKelas = $siswa->kelas + 1;
-                    $newJenjang = $this->resolveJenjangFromKelas($newKelas);
-                    $siswa->update([
+            for ($kelas = 11; $kelas >= 0; $kelas--) {
+                $newKelas = $kelas + 1;
+                $promoted += $baseQuery()
+                    ->where('kelas', $kelas)
+                    ->update([
                         'kelas' => $newKelas,
-                        'jenjang' => $newJenjang,
+                        'jenjang' => $this->resolveJenjangFromKelas($newKelas),
                     ]);
-                    $promoted++;
-                }
             }
 
             return [

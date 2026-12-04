@@ -29,6 +29,8 @@ class GuruController extends Controller
         $guruList = Guru::with([
             'siswa' => fn ($q) => $q->where('status', 'aktif')->orderBy('nama', 'asc'),
             'cabang',
+            'guruJenjang',
+            'user:id,foto,no_pegawai,email',
         ])
             ->where('is_active', true)
             ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
