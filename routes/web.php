@@ -37,6 +37,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
         Route::get('/dashboard/pusat', [AdminDashboardController::class, 'pusat'])->name('admin.dashboard.pusat');
+        Route::post('/dashboard/cabang/{cabangId}/toggle-qr', [AdminDashboardController::class, 'toggleQrAutoRotate'])
+            ->name('admin.cabang.toggle-qr')
+            ->middleware('role:pusat');
         Route::get('/admin', [AdminDashboardController::class, 'index'])->name('admin.home');
     });
 

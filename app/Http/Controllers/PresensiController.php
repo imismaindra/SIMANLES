@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Absensi;
+use App\Models\Cabang;
 use App\Models\Guru;
 use App\Models\QrToken;
 use App\Services\CabangContextService;
@@ -108,9 +109,11 @@ class PresensiController extends Controller
         $belumHadir = $summary['belumHadir'];
         $persentaseKehadiran = $summary['persentaseKehadiran'];
         $currentCabang = $context['currentCabang'];
+        $qrAutoRotate = (bool) (Cabang::where('id', $cabangId)->value('qr_auto_rotate') ?? true);
 
         return view('admin.presensi.index', compact(
             'activeQr',
+            'qrAutoRotate',
             'qrSvg',
             'scanUrl',
             'guruCabang',
@@ -341,6 +344,7 @@ class PresensiController extends Controller
         $duration = (int) ($validated['duration'] ?? 60);
 
         $qr = $service->generateQrToken($validated['cabang_id'], $tipe, $duration);
+        $qrAutoRotate = (bool) (Cabang::where('id', $validated['cabang_id'])->value('qr_auto_rotate') ?? true);
         $scanUrl = route('presensi.scanner', ['token' => $qr->token, 'cabang_id' => $qr->cabang_id]);
         $qrSvg = $this->renderQrSvg($scanUrl, 240);
 
@@ -349,8 +353,9 @@ class PresensiController extends Controller
             'data' => [
                 'token' => $qr->token,
                 'tipe' => $qr->tipe,
+                'qr_auto_rotate' => $qrAutoRotate,
                 'expires_at' => $qr->expires_at->toIso8601String(),
-                'expires_in_seconds' => $duration,
+                'expires_in_seconds' => $qrAutoRotate ? $duration : 0,
                 'qr_svg' => $qrSvg,
                 'scan_url' => $scanUrl,
             ],

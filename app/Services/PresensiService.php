@@ -40,6 +40,7 @@ class PresensiService
     {
         return DB::transaction(function () use ($cabangId, $tipe, $durationSeconds) {
             $duration = max(10, $durationSeconds);
+            $autoRotate = (bool) (Cabang::where('id', $cabangId)->value('qr_auto_rotate') ?? true);
 
             // Bersihkan token kedaluwarsa yang sudah lewat lebih dari 10 menit
             QrToken::where('expires_at', '<', Carbon::now()->subMinutes(10))->delete();
@@ -56,7 +57,9 @@ class PresensiService
                 'token' => $tokenString,
                 'cabang_id' => $cabangId,
                 'tipe' => $tipe,
-                'expires_at' => Carbon::now()->addSeconds($duration),
+                'expires_at' => $autoRotate
+                    ? Carbon::now()->addSeconds($duration)
+                    : Carbon::now()->addYears(5),
             ]);
         });
     }

@@ -513,6 +513,7 @@
 
 <script>
     let currentTipe = '{{ $activeQr->tipe ?? 'auto' }}';
+    let qrAutoRotate = {{ ($qrAutoRotate ?? true) ? 'true' : 'false' }};
     const initialExpires = new Date('{{ $activeQr?->expires_at?->toIso8601String() }}');
     const nowMs = new Date();
     let initialRemaining = Math.max(1, Math.round((initialExpires - nowMs) / 1000));
@@ -524,6 +525,10 @@
 
     function startTimer(initialSeconds = null) {
         clearInterval(timerInterval);
+        if (!qrAutoRotate) {
+            updateCountdownDisplay();
+            return;
+        }
         countdownSec = (initialSeconds !== null) ? initialSeconds : 60;
         updateCountdownDisplay();
 
@@ -538,7 +543,7 @@
     }
 
     function updateCountdownDisplay() {
-        const text = Math.max(0, countdownSec) + ' detik';
+        const text = qrAutoRotate ? (Math.max(0, countdownSec) + ' detik') : 'Statis (Tetap)';
         const el = document.getElementById('qr-countdown');
         const kioskEl = document.getElementById('kiosk-countdown');
         if (el) el.textContent = text;

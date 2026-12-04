@@ -20,7 +20,15 @@ class Cabang extends Model
         'nama',
         'alamat',
         'status',
+        'qr_auto_rotate',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'qr_auto_rotate' => 'boolean',
+        ];
+    }
 
     protected static function booted(): void
     {

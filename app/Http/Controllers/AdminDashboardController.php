@@ -12,6 +12,7 @@ use App\Models\Siswa;
 use App\Models\TarifSpp;
 use App\Models\Transaksi;
 use App\Models\User;
+use App\Services\AuditService;
 use App\Services\CabangContextService;
 use App\Services\PresensiService;
 use Illuminate\Contracts\View\View;
@@ -225,11 +226,14 @@ class AdminDashboardController extends Controller
             }
         }
 
+        $qrAutoRotate = (bool) (Cabang::where('id', $cabangId)->value('qr_auto_rotate') ?? true);
+
         if ($qrTokenModel && ! $qrTokenModel->isExpired()) {
             $qrTokenSession = [
                 'token' => $qrTokenModel->token,
                 'tipe' => $qrTokenModel->tipe,
-                'expires_in_seconds' => max(1, Carbon::now()->diffInSeconds($qrTokenModel->expires_at, false)),
+                'qr_auto_rotate' => $qrAutoRotate,
+                'expires_in_seconds' => $qrAutoRotate ? max(1, Carbon::now()->diffInSeconds($qrTokenModel->expires_at, false)) : 0,
                 'dibuat_pukul' => $qrTokenModel->created_at ? $qrTokenModel->created_at->format('H:i:s').' WIB' : Carbon::now()->format('H:i:s').' WIB',
                 'lokasi_layar' => 'Meja Resepsionis Cabang',
             ];
@@ -237,7 +241,8 @@ class AdminDashboardController extends Controller
             $qrTokenSession = [
                 'token' => 'SIROJU-8492',
                 'tipe' => 'auto',
-                'expires_in_seconds' => 60,
+                'qr_auto_rotate' => $qrAutoRotate,
+                'expires_in_seconds' => $qrAutoRotate ? 60 : 0,
                 'dibuat_pukul' => Carbon::now()->format('H:i:s').' WIB',
                 'lokasi_layar' => 'Meja Resepsionis Lantai 1',
             ];
@@ -527,6 +532,7 @@ class AdminDashboardController extends Controller
                 'nama' => $c->nama,
                 'alamat' => $c->alamat,
                 'status' => $c->status,
+                'qr_auto_rotate' => (bool) ($c->qr_auto_rotate ?? true),
                 'pimpinan' => $pimpinanUser ? $pimpinanUser->name : 'Pimpinan '.$c->nama,
                 'siswa_aktif' => $siswaAktif,
                 'siswa_cuti' => $siswaCuti,
@@ -720,5 +726,38 @@ class AdminDashboardController extends Controller
         }
 
         return [$months, $masukSeries, $keluarSeries];
+    }
+
+    /**
+     * Toggle kontrol QR Code otomatis berubah vs statis per cabang (Khusus Admin Pusat).
+     */
+    public function toggleQrAutoRotate(Request $request, string $cabangId, PresensiService $presensiService): RedirectResponse
+    {
+        $cabang = Cabang::findOrFail($cabangId);
+        $cabang->qr_auto_rotate = ! ($cabang->qr_auto_rotate ?? true);
+        $cabang->save();
+
+        if ($cabang->qr_auto_rotate) {
+            $presensiService->generateQrToken($cabang->id, 'auto', 60);
+        } else {
+            $activeQr = QrToken::where('cabang_id', $cabang->id)->latest('created_at')->first();
+            if ($activeQr) {
+                $activeQr->update(['expires_at' => Carbon::now()->addYears(5)]);
+            } else {
+                $presensiService->generateQrToken($cabang->id, 'auto', 60);
+            }
+        }
+
+        $modeLabel = $cabang->qr_auto_rotate ? 'Otomatis Berubah' : 'Statis (Tetap)';
+        AuditService::log(
+            'Ubah Mode QR Cabang',
+            "Admin Pusat mengubah mode QR {$cabang->nama} menjadi {$modeLabel}."
+        );
+
+        $previousUrl = strtok(url()->previous(), '#') ?: route('admin.dashboard');
+        $anchor = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $request->input('anchor', ''));
+        $redirectUrl = $anchor !== '' ? "{$previousUrl}#{$anchor}" : $previousUrl;
+
+        return redirect()->to($redirectUrl)->with('success', "Mode QR {$cabang->nama} diubah menjadi {$modeLabel}.");
     }
 }
