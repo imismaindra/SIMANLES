@@ -136,6 +136,8 @@ class SiswaService
                     ]);
             }
 
+            CabangContextService::clearCache();
+
             return [
                 'promoted' => $promoted,
                 'graduated' => $graduated,

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\CabangContextService;
+use App\Services\PresensiService;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +30,17 @@ class Guru extends Model
         'foto',
         'is_active',
     ];
+
+    protected static function booted(): void
+    {
+        $invalidate = function (): void {
+            CabangContextService::clearCache();
+            PresensiService::clearTargetCache();
+        };
+
+        static::saved($invalidate);
+        static::deleted($invalidate);
+    }
 
     protected ?User $resolvedFallbackUser = null;
 

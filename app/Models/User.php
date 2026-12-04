@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CabangContextService;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,12 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => CabangContextService::clearCache());
+        static::deleted(fn () => CabangContextService::clearCache());
+    }
 
     /**
      * The attributes that are mass assignable.

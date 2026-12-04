@@ -96,8 +96,8 @@ class PresensiController extends Controller
             ->take(30)
             ->get();
 
-        // Statistik Kehadiran Terintegrasi Jadwal
-        $summary = $presensiService->getHariIniSummary($cabangId);
+        // Statistik Kehadiran Terintegrasi Jadwal (hitung dari data hari ini yang sudah dimuat)
+        $summary = $presensiService->getHariIniSummary($cabangId, $absensiHariIni);
         $totalGuruBertugas = $summary['totalGuruBertugas'];
         $totalGuruCabang = $summary['totalGuruCabang'];
         $totalGuruTerjadwal = $summary['totalGuruTerjadwal'];
@@ -184,14 +184,14 @@ class PresensiController extends Controller
         $today = Carbon::today()->toDateString();
         $tomorrow = Carbon::tomorrow()->toDateString();
 
-        $summary = $service->getHariIniSummary($cabangId);
-
         $absensiHariIniModels = Absensi::with('guru:id,nama,no_pegawai')
             ->where('cabang_id', $cabangId)
             ->where('tanggal', '>=', $today)
             ->where('tanggal', '<', $tomorrow)
             ->orderBy('jam_datang', 'desc')
             ->get();
+
+        $summary = $service->getHariIniSummary($cabangId, $absensiHariIniModels);
 
         $absensiHariIni = $absensiHariIniModels->map(function ($item) {
             $diffMinutes = null;

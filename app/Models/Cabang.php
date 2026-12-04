@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CabangContextService;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,12 @@ class Cabang extends Model
         'alamat',
         'status',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => CabangContextService::clearCache());
+        static::deleted(fn () => CabangContextService::clearCache());
+    }
 
     public function users(): HasMany
     {

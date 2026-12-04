@@ -2,9 +2,9 @@ name: CI — Test & Lint
 
 on:
   push:
-    branches: ["main", "develop"]
+    branches: ["main", "develop", "deploy/mysql"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "deploy/mysql"]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -113,7 +113,7 @@ jobs:
     name: Build & Cache Production Assets
     runs-on: ubuntu-latest
     needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/deploy/mysql') && github.event_name == 'push'
     timeout-minutes: 10
 
     steps:

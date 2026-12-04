@@ -201,6 +201,10 @@ class GuruService
                 Siswa::whereIn('id', $siswaIds)->update(['guru_id' => $targetGuruId]);
             }
 
+            if ($assignedCount > 0) {
+                CabangContextService::clearCache();
+            }
+
             return [
                 'assigned_count' => $assignedCount,
                 'unassigned_count' => $unassignedCount,
@@ -275,6 +279,9 @@ class GuruService
                     'jenjang' => $j,
                 ]);
             }
+
+            CabangContextService::clearCache();
+            PresensiService::clearTargetCache();
 
             return $guru;
         });
@@ -444,6 +451,8 @@ class GuruService
 
             if (! empty($data['cabang_id'])) {
                 $guru->cabang()->syncWithoutDetaching([$data['cabang_id']]);
+                CabangContextService::clearCache();
+                PresensiService::clearTargetCache();
             }
 
             return $guru;

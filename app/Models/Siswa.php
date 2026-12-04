@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CabangContextService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -30,6 +31,13 @@ class Siswa extends Model
         'parent_user_id',
         'status',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => CabangContextService::clearCache());
+        static::deleted(fn () => CabangContextService::clearCache());
+        static::restored(fn () => CabangContextService::clearCache());
+    }
 
     protected function casts(): array
     {

@@ -103,16 +103,25 @@ class AuthController extends Controller
             }
         };
 
+        $isCaseInsensitiveDriver = in_array(DB::getDriverName(), ['mysql', 'mariadb'], true);
+
         // 1. Exact email / NIP match pada tabel users
-        User::whereRaw('LOWER(email) = ?', [$normalized])
-            ->orWhereRaw('LOWER(no_pegawai) = ?', [$normalized])
+        User::query()
+            ->when(
+                $isCaseInsensitiveDriver,
+                fn ($q) => $q->where('email', $normalized)->orWhere('no_pegawai', $normalized),
+                fn ($q) => $q->whereRaw('LOWER(email) = ?', [$normalized])->orWhereRaw('LOWER(no_pegawai) = ?', [$normalized])
+            )
             ->get()
             ->each($pushUser);
 
         // 2. Exact email / NIP match pada tabel guru (auto-provision User bila belum tertaut)
         Guru::with('user')
-            ->whereRaw('LOWER(email) = ?', [$normalized])
-            ->orWhereRaw('LOWER(no_pegawai) = ?', [$normalized])
+            ->when(
+                $isCaseInsensitiveDriver,
+                fn ($q) => $q->where('email', $normalized)->orWhere('no_pegawai', $normalized),
+                fn ($q) => $q->whereRaw('LOWER(email) = ?', [$normalized])->orWhereRaw('LOWER(no_pegawai) = ?', [$normalized])
+            )
             ->get()
             ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
 
@@ -134,7 +143,12 @@ class AuthController extends Controller
 
         // 4. Local-part email untuk akun guru/user tanpa domain (mis. nip3102 -> nip3102@...)
         if ($candidates->isEmpty() && preg_match('/^[a-z0-9.+-]+$/', $normalized) === 1) {
-            User::whereRaw('LOWER(email) LIKE ?', [$normalized.'@%'])
+            User::query()
+                ->when(
+                    $isCaseInsensitiveDriver,
+                    fn ($q) => $q->where('email', 'like', $normalized.'@%'),
+                    fn ($q) => $q->whereRaw('LOWER(email) LIKE ?', [$normalized.'@%'])
+                )
                 ->get()
                 ->each($pushUser);
         }
