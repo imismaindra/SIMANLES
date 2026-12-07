@@ -13,6 +13,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Maatwebsite\Excel\Facades\Excel;
 
 class GuruController extends Controller
@@ -284,5 +285,29 @@ class GuruController extends Controller
         } catch (Exception $e) {
             return back()->with('error', 'Gagal memproses file Excel: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Reset password akun guru kembali ke tanggal lahirnya (YYYY-MM-DD).
+     */
+    public function resetPassword(string $id, GuruService $service): RedirectResponse
+    {
+        $guru = Guru::with('user')->findOrFail($id);
+        $user = $guru->user ?? $service->ensureGuruAccount($guru);
+
+        $defaultPassword = $guru->tanggal_lahir
+            ? $guru->tanggal_lahir->format('Y-m-d')
+            : ($user->tanggal_lahir ? $user->tanggal_lahir->format('Y-m-d') : '1995-01-01');
+
+        $user->update([
+            'password' => Hash::make($defaultPassword),
+        ]);
+
+        AuditService::log(
+            'Reset Password Guru',
+            "Mereset password akun {$guru->nama} kembali ke tanggal lahir default."
+        );
+
+        return back()->with('success', "Password akun {$guru->nama} berhasil direset ke tanggal lahir ({$defaultPassword}).");
     }
 }

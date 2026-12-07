@@ -121,6 +121,13 @@
 
                         <!-- Actions -->
                         <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="confirmResetPasswordGuru('{{ $guru->id }}', '{{ addslashes($guru->nama) }}')"
+                                class="p-1.5 text-slate-500 hover:text-amber-700 bg-slate-50 hover:bg-amber-50 border border-slate-200/80 rounded-lg transition-colors cursor-pointer"
+                                title="Reset Password ke Tanggal Lahir">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                                </svg>
+                            </button>
                             <button type="button" onclick='openEditGuru(@json($guru))'
                                 class="p-1.5 text-slate-500 hover:text-blue-800 bg-slate-50 hover:bg-blue-50 border border-slate-200/80 rounded-lg transition-colors" title="Edit Profil & Kualifikasi Guru">
                                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -436,6 +443,36 @@
     </div>
 </div>
 
+<!-- Modal 7: Konfirmasi Reset Password Guru -->
+<div id="modal-confirm-reset-password-guru" onclick="closeModal('modal-confirm-reset-password-guru')" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden flex items-center justify-center p-3 sm:p-4">
+    <div onclick="event.stopPropagation()" class="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+        <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 mx-auto flex items-center justify-center shadow-xs">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+            </svg>
+        </div>
+        <div>
+            <h3 class="text-base font-bold text-slate-900">Reset Password Guru?</h3>
+            <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                Password akun <strong id="reset-password-guru-name" class="text-slate-800"></strong> akan dikembalikan ke <strong class="text-slate-700">tanggal lahirnya (YYYY-MM-DD)</strong>.
+            </p>
+        </div>
+        <div class="grid grid-cols-2 gap-3 pt-2">
+            <button type="button" onclick="closeModal('modal-confirm-reset-password-guru')"
+                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold text-xs transition-colors cursor-pointer">
+                Batal
+            </button>
+            <form id="form-reset-password-guru" method="POST" action="" class="w-full m-0 p-0 block">
+                @csrf
+                <button type="submit"
+                    class="w-full px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors shadow-xs block text-center cursor-pointer">
+                    Ya, Reset
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- Modal 6: Konfirmasi Hapus Guru -->
 <div id="modal-confirm-delete-guru" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-slate-200 text-center space-y-4">
@@ -566,6 +603,12 @@
         document.getElementById('form-delete-guru').action = '/guru/' + guruId;
         document.getElementById('delete-guru-name').textContent = guruNama;
         openModal('modal-confirm-delete-guru');
+    }
+
+    function confirmResetPasswordGuru(guruId, guruNama) {
+        document.getElementById('form-reset-password-guru').action = '/guru/' + guruId + '/reset-password';
+        document.getElementById('reset-password-guru-name').textContent = guruNama;
+        openModal('modal-confirm-reset-password-guru');
     }
 
     function openAssignModal(guruId, guruNama, guruJenjangStr) {

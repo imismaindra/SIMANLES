@@ -59,6 +59,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [GuruController::class, 'index'])->name('guru.index');
         Route::post('/', [GuruController::class, 'store'])->name('web.guru.store');
         Route::put('/{id}', [GuruController::class, 'update'])->name('web.guru.update');
+        Route::post('/{id}/reset-password', [GuruController::class, 'resetPassword'])->name('web.guru.reset-password');
         Route::delete('/{id}', [GuruController::class, 'destroy'])->name('web.guru.destroy');
         Route::post('/import', [GuruController::class, 'importExcel'])->name('web.guru.import');
         Route::post('/assign', [GuruController::class, 'assign'])->name('web.guru.assign');
