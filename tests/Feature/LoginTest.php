@@ -49,8 +49,6 @@ class LoginTest extends TestCase
     {
         $this->withoutMiddleware(ThrottleRequests::class);
 
-        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
-
         $gurus = Guru::all();
         $this->assertGreaterThan(1, $gurus->count());
 
