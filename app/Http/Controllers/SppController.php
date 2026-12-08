@@ -88,6 +88,36 @@ class SppController extends Controller
         ];
         $currentCabang = $context['currentCabang'];
 
+        $now = now();
+        $currentYear = (int) $now->year;
+        $currentMonth = (int) $now->month;
+
+        $siswaIds = $sppList->pluck('siswa_id')->unique()->filter();
+        $unpaidBySiswa = PembayaranSpp::whereIn('siswa_id', $siswaIds)
+            ->where('status', 'belum_bayar')
+            ->orderBy('tahun')
+            ->orderBy('bulan')
+            ->get(['id', 'siswa_id', 'bulan', 'tahun', 'nominal'])
+            ->groupBy('siswa_id')
+            ->map(function ($items) use ($namaBulanList, $currentYear, $currentMonth) {
+                return $items->map(function ($row) use ($namaBulanList, $currentYear, $currentMonth) {
+                    $bulanNama = $namaBulanList[$row->bulan] ?? ('Bulan ' . $row->bulan);
+                    $tahun = (int) $row->tahun;
+                    $bulan = (int) $row->bulan;
+                    $isOverdue = $tahun < $currentYear || ($tahun === $currentYear && $bulan < $currentMonth);
+
+                    return [
+                        'id' => $row->id,
+                        'bulan' => $bulan,
+                        'tahun' => $tahun,
+                        'label' => $bulanNama . ' ' . $tahun,
+                        'short_label' => $tahun === $currentYear ? $bulanNama : $bulanNama . ' ' . $tahun,
+                        'is_overdue' => $isOverdue,
+                        'nominal' => (int) $row->nominal,
+                    ];
+                })->values();
+            });
+
         return view('admin.spp.index', compact(
             'sppList',
             'selectedBulan',
@@ -102,7 +132,8 @@ class SppController extends Controller
             'persentaseLunas',
             'namaBulanList',
             'currentCabang',
-            'context'
+            'context',
+            'unpaidBySiswa'
         ));
     }
 

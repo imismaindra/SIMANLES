@@ -339,7 +339,9 @@ class DummySimulationSeeder extends Seeder
                     $kwCounter = 1;
                     foreach ($siswas as $idx => $siswa) {
                         $nominal = TarifSpp::getRate($siswa->jenjang, $siswa->kelas);
-                        $isPaid = (($idx + $mOffset) % $unpaidMod !== 0);
+                        $isPaid = ($idx % 15 !== 0)
+                            && ! ($idx % 11 === 1 && $mOffset >= 1)
+                            && (($idx + $mOffset) % $unpaidMod !== 0);
                         $tglBayar = null;
                         $noKwitansi = null;
 
@@ -521,7 +523,9 @@ class DummySimulationSeeder extends Seeder
 
             foreach ($siswas as $idx => $siswa) {
                 $nominal = TarifSpp::getRate($siswa->jenjang, $siswa->kelas);
-                $isPaid = (($idx + $mOffset) % $unpaidMod !== 0);
+                $isPaid = ($idx % 15 !== 0)
+                    && ! ($idx % 11 === 1 && $mOffset >= 1)
+                    && (($idx + $mOffset) % $unpaidMod !== 0);
                 $tglBayar = null;
                 $noKwitansi = null;
 
