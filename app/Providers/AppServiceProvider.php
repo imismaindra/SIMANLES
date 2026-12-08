@@ -25,7 +25,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('login', function (Request $request) {
-            $identifier = mb_strtolower((string) $request->input('login', ''));
+            $identifier = mb_strtolower((string) $request->input('identifier', $request->input('login', '')));
 
             return [
                 Limit::perMinute(10)->by($request->ip()),
