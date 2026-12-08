@@ -207,16 +207,11 @@
                         class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Email Pengguna (Untuk Login)</label>
-                    <input type="email" name="email" placeholder="guru@lespintar.id"
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Pegawai / NIP (Username Login)</label>
+                    <input type="text" name="no_pegawai" placeholder="NIP-3105 (kosongkan untuk generate otomatis)"
                         class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Pegawai / NIP</label>
-                    <input type="text" name="no_pegawai" placeholder="NIP-3105"
-                        class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
+                    <p class="text-[11px] text-slate-500 mt-1">Guru login menggunakan NIP sebagai username dan tanggal lahir sebagai password default.</p>
                 </div>
 
                 <div>

@@ -207,7 +207,7 @@ class GuruController extends Controller
             "Mendaftarkan guru baru {$guru->nama} dengan kualifikasi ".implode('/', $guru->jenjang_list).'.'
         );
 
-        return back()->with('success', "Guru {$guru->nama} berhasil ditambahkan.");
+        return back()->with('success', "Guru {$guru->nama} berhasil ditambahkan (Username/NIP: {$guru->no_pegawai}).");
     }
 
     /**
