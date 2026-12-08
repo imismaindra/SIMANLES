@@ -101,7 +101,7 @@ class SppController extends Controller
             ->groupBy('siswa_id')
             ->map(function ($items) use ($namaBulanList, $currentYear, $currentMonth) {
                 return $items->map(function ($row) use ($namaBulanList, $currentYear, $currentMonth) {
-                    $bulanNama = $namaBulanList[$row->bulan] ?? ('Bulan ' . $row->bulan);
+                    $bulanNama = $namaBulanList[$row->bulan] ?? ('Bulan '.$row->bulan);
                     $tahun = (int) $row->tahun;
                     $bulan = (int) $row->bulan;
                     $isOverdue = $tahun < $currentYear || ($tahun === $currentYear && $bulan < $currentMonth);
@@ -110,8 +110,8 @@ class SppController extends Controller
                         'id' => $row->id,
                         'bulan' => $bulan,
                         'tahun' => $tahun,
-                        'label' => $bulanNama . ' ' . $tahun,
-                        'short_label' => $tahun === $currentYear ? $bulanNama : $bulanNama . ' ' . $tahun,
+                        'label' => $bulanNama.' '.$tahun,
+                        'short_label' => $tahun === $currentYear ? $bulanNama : $bulanNama.' '.$tahun,
                         'is_overdue' => $isOverdue,
                         'nominal' => (int) $row->nominal,
                     ];
