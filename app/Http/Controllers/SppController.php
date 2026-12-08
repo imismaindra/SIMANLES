@@ -143,6 +143,7 @@ class SppController extends Controller
     public function kwitansi(string $id): View
     {
         $spp = PembayaranSpp::with(['siswa', 'cabang'])->findOrFail($id);
+        $this->assertCabangAccess($spp->cabang_id);
 
         return view('admin.spp.kwitansi', compact('spp'));
     }
@@ -158,10 +159,15 @@ class SppController extends Controller
             'cabang_id' => 'nullable|string|exists:cabang,id',
         ]);
 
+        $this->assertCabangAccess($validated['cabang_id'] ?? null);
+        $targetCabangId = $request->user()?->role === 'cabang'
+            ? $request->user()->cabang_id
+            : ($validated['cabang_id'] ?? null);
+
         $result = $service->generateMonthlyBilling(
             (int) $validated['bulan'],
             (int) $validated['tahun'],
-            $validated['cabang_id'] ?? null
+            $targetCabangId
         );
 
         if ($request->wantsJson()) {
@@ -185,6 +191,9 @@ class SppController extends Controller
             'tanggal_bayar' => 'nullable|date',
         ]);
 
+        $existingSpp = PembayaranSpp::findOrFail($id);
+        $this->assertCabangAccess($existingSpp->cabang_id);
+
         $spp = $service->bayar($id, $validated);
 
         if ($request->wantsJson()) {
@@ -207,6 +216,9 @@ class SppController extends Controller
      */
     public function markSent(Request $request, string $id, SppService $service): JsonResponse|RedirectResponse
     {
+        $existingSpp = PembayaranSpp::findOrFail($id);
+        $this->assertCabangAccess($existingSpp->cabang_id);
+
         $spp = $service->markSent($id);
 
         if ($request->wantsJson()) {

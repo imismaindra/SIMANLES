@@ -780,6 +780,12 @@
         }
     }
 
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, function (ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+
     function renderAttendanceTable(list) {
         const tbody = document.getElementById('attendance-tbody');
         document.getElementById('log-count-text').textContent = `${list.length} Guru Sudah Tercatat Hari Ini`;
@@ -798,11 +804,11 @@
         let html = '';
         list.forEach((abs, idx) => {
             const datangHtml = abs.jam_datang 
-                ? `<span class="inline-flex items-center gap-1 font-mono font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded num-tabular">${abs.jam_datang} WIB</span>` 
+                ? `<span class="inline-flex items-center gap-1 font-mono font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded num-tabular">${escapeHtml(abs.jam_datang)} WIB</span>` 
                 : `<span class="text-slate-400 italic">-</span>`;
 
             const pulangHtml = abs.jam_pulang 
-                ? `<span class="inline-flex items-center gap-1 font-mono font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded num-tabular">${abs.jam_pulang} WIB</span>` 
+                ? `<span class="inline-flex items-center gap-1 font-mono font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded num-tabular">${escapeHtml(abs.jam_pulang)} WIB</span>` 
                 : `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-800 border border-blue-200">Sedang Mengajar</span>`;
 
             let durasiHtml = `<span class="text-slate-400 text-xs">-</span>`;
@@ -814,21 +820,21 @@
 
             let statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">Selesai Mengajar</span>`;
             if (abs.raw_status && abs.raw_status !== 'hadir') {
-                statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">${abs.status}</span>`;
+                statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">${escapeHtml(abs.status)}</span>`;
             } else if (!abs.jam_pulang && abs.jam_datang) {
                 statusBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span> Sedang Mengajar</span>`;
             }
 
-            const metodeBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded ${abs.metode === 'manual' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">${(abs.metode || 'QR').toUpperCase()}</span>`;
+            const metodeBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded ${abs.metode === 'manual' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">${escapeHtml((abs.metode || 'QR').toUpperCase())}</span>`;
 
-            const ketHtml = abs.keterangan ? `<div class="text-[10px] text-amber-700 italic mt-0.5">${abs.keterangan}</div>` : '';
+            const ketHtml = abs.keterangan ? `<div class="text-[10px] text-amber-700 italic mt-0.5">${escapeHtml(abs.keterangan)}</div>` : '';
 
             html += `
                 <tr class="hover:bg-slate-50/80 transition-colors">
                     <td class="py-3 px-4 text-center text-xs text-slate-400 num-tabular">${idx + 1}</td>
                     <td class="py-3 px-4">
-                        <div class="font-bold text-slate-900">${abs.guru_nama}</div>
-                        <div class="text-[10px] text-slate-400 font-mono">${abs.no_pegawai}</div>
+                        <div class="font-bold text-slate-900">${escapeHtml(abs.guru_nama)}</div>
+                        <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(abs.no_pegawai)}</div>
                         ${ketHtml}
                     </td>
                     <td class="py-3 px-4">${datangHtml}</td>

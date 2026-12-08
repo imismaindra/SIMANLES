@@ -232,6 +232,7 @@ class JadwalController extends Controller
     public function destroy(Request $request, string $id): JsonResponse|RedirectResponse
     {
         $jadwal = Jadwal::findOrFail($id);
+        $this->assertCabangAccess($jadwal->cabang_id);
         $jadwal->delete();
 
         if ($request->wantsJson()) {

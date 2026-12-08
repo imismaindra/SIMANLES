@@ -784,7 +784,7 @@
         }
 
         titleEl.textContent = title;
-        messageEl.innerHTML = message;
+        messageEl.textContent = message;
 
         if (details) {
             detailsEl.textContent = details;

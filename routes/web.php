@@ -23,14 +23,14 @@ use Illuminate\Support\Facades\Route;
 // Otentikasi Pengguna (Guest)
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.post');
 });
 
 // Otentikasi Keluar (Auth)
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
 // Area Internal Terproteksi (Auth Required)
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'throttle:web'])->group(function () {
 
     // 1. Dashboard Utama (Pusat & Cabang)
     Route::middleware('role:pusat,cabang')->group(function () {
@@ -70,7 +70,7 @@ Route::middleware('auth')->group(function () {
 
     // 4. Jadwal Mengajar (Akses: Guru, Cabang, Pusat)
     Route::prefix('jadwal')->group(function () {
-        Route::get('/', [JadwalController::class, 'index'])->name('jadwal.index');
+        Route::get('/', [JadwalController::class, 'index'])->name('jadwal.index')->middleware('role:pusat,cabang,guru');
         Route::post('/catatan', [JadwalController::class, 'storeCatatan'])->name('web.jadwal.catatan')->middleware('role:pusat,cabang,guru');
         Route::post('/', [JadwalController::class, 'store'])->name('web.jadwal.store')->middleware('role:pusat,cabang');
         Route::put('/{id}', [JadwalController::class, 'update'])->name('web.jadwal.update')->middleware('role:pusat,cabang');
@@ -85,12 +85,12 @@ Route::middleware('auth')->group(function () {
 
     // 5. Presensi Guru & Layar QR (Akses: Guru, Cabang, Pusat)
     Route::prefix('presensi')->group(function () {
-        Route::get('/', [PresensiController::class, 'index'])->name('presensi.index');
-        Route::get('/riwayat', [PresensiController::class, 'riwayat'])->name('presensi.riwayat');
-        Route::get('/live-data', [PresensiController::class, 'liveData'])->name('web.presensi.live-data');
-        Route::get('/scan', [PresensiController::class, 'scannerPage'])->name('presensi.scanner');
+        Route::get('/', [PresensiController::class, 'index'])->name('presensi.index')->middleware('role:pusat,cabang,guru');
+        Route::get('/riwayat', [PresensiController::class, 'riwayat'])->name('presensi.riwayat')->middleware('role:pusat,cabang');
+        Route::get('/live-data', [PresensiController::class, 'liveData'])->name('web.presensi.live-data')->middleware('role:pusat,cabang');
+        Route::get('/scan', [PresensiController::class, 'scannerPage'])->name('presensi.scanner')->middleware('role:pusat,cabang,guru');
         Route::post('/qr', [PresensiController::class, 'generateQr'])->name('web.presensi.qr')->middleware('role:pusat,cabang');
-        Route::post('/scan', [PresensiController::class, 'scanWeb'])->name('web.presensi.scan');
+        Route::post('/scan', [PresensiController::class, 'scanWeb'])->name('web.presensi.scan')->middleware('role:pusat,cabang,guru');
         Route::post('/manual', [PresensiController::class, 'storeManual'])->name('web.presensi.manual')->middleware('role:pusat,cabang');
         Route::post('/{id}/validasi', [PresensiController::class, 'updateValidasi'])->name('web.presensi.update-validasi')->middleware('role:pusat,cabang');
     });

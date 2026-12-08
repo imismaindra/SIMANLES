@@ -549,7 +549,10 @@
                 const li = document.createElement('li');
                 li.className = 'flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:bg-slate-100/70 transition-colors';
 
-                const unassignRoute = '/guru/unassign/' + s.id;
+                const escapeHtml = (val) => String(val ?? '').replace(/[&<>"']/g, (ch) => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                }[ch]));
+                const unassignRoute = '/guru/unassign/' + encodeURIComponent(s.id);
                 const csrfToken = '{{ csrf_token() }}';
 
                 li.innerHTML = `
@@ -558,9 +561,9 @@
                             ${idx + 1}
                         </span>
                         <div class="min-w-0">
-                            <p class="font-bold text-xs text-slate-900 truncate">${s.nama}</p>
+                            <p class="font-bold text-xs text-slate-900 truncate">${escapeHtml(s.nama)}</p>
                             <p class="text-[11px] text-slate-500">
-                                <span class="font-semibold text-blue-900">${s.jenjang}</span> · Kelas ${s.kelas}
+                                <span class="font-semibold text-blue-900">${escapeHtml(s.jenjang)}</span> · Kelas ${escapeHtml(s.kelas)}
                             </p>
                         </div>
                     </div>

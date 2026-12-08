@@ -260,8 +260,9 @@ class SiswaController extends Controller
      */
     public function destroy(Request $request, string $id, SiswaService $service): JsonResponse|RedirectResponse
     {
-        $siswa = Siswa::find($id);
-        $nama = $siswa ? $siswa->nama : $id;
+        $siswa = Siswa::findOrFail($id);
+        $this->assertCabangAccess($siswa->cabang_id);
+        $nama = $siswa->nama;
 
         $service->softDelete($id);
 

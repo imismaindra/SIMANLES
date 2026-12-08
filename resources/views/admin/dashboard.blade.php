@@ -837,7 +837,7 @@
 
             async function refreshQrTokenManual() {
                 try {
-                    const res = await fetch('/api/absensi/qr', {
+                    const res = await fetch('{{ route('web.presensi.qr') }}', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',

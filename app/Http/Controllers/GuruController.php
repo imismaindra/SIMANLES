@@ -248,8 +248,12 @@ class GuruController extends Controller
      */
     public function destroy(string $id, GuruService $service): RedirectResponse
     {
-        $guru = Guru::find($id);
-        $nama = $guru ? $guru->nama : $id;
+        $guru = Guru::findOrFail($id);
+        $user = Auth::user();
+        if ($user && $user->role === 'cabang' && $user->cabang_id && ! $guru->cabang()->where('cabang.id', $user->cabang_id)->exists()) {
+            abort(403, 'Akses ditolak: Anda tidak memiliki izin untuk mengakses data cabang lain.');
+        }
+        $nama = $guru->nama;
 
         $service->deleteGuru($id);
 
@@ -293,6 +297,10 @@ class GuruController extends Controller
     public function resetPassword(string $id, GuruService $service): RedirectResponse
     {
         $guru = Guru::with('user')->findOrFail($id);
+        $userLogin = Auth::user();
+        if ($userLogin && $userLogin->role === 'cabang' && $userLogin->cabang_id && ! $guru->cabang()->where('cabang.id', $userLogin->cabang_id)->exists()) {
+            abort(403, 'Akses ditolak: Anda tidak memiliki izin untuk mengakses data cabang lain.');
+        }
         $user = $guru->user ?? $service->ensureGuruAccount($guru);
 
         $defaultPassword = $guru->tanggal_lahir

@@ -320,6 +320,7 @@ class PresensiController extends Controller
         ]);
 
         $absensi = Absensi::findOrFail($id);
+        $this->assertCabangAccess($absensi->cabang_id);
         $absensi->update([
             'status_validasi' => $validated['status_validasi'],
             'is_manual_override' => true,
@@ -339,6 +340,8 @@ class PresensiController extends Controller
             'tipe' => 'nullable|string|in:auto,datang,pulang',
             'duration' => 'nullable|integer|min:10|max:180',
         ]);
+
+        $this->assertCabangAccess($validated['cabang_id']);
 
         $tipe = $validated['tipe'] ?? 'auto';
         $duration = (int) ($validated['duration'] ?? 60);
