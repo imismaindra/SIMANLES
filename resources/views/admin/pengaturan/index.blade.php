@@ -84,26 +84,28 @@
                                 {{ $cb->guru_count }} Guru
                             </td>
                             <td class="py-3 px-4 text-center">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold {{ $cb->status === 'aktif' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200' }}">
-                                    {{ ucfirst($cb->status) }}
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold select-none {{ $cb->status === 'aktif' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80' : 'bg-rose-50 text-rose-700 border border-rose-200/80' }}">
+                                    <span class="w-1.5 h-1.5 rounded-full {{ $cb->status === 'aktif' ? 'bg-emerald-500' : 'bg-rose-500' }}"></span>
+                                    <span>{{ ucfirst($cb->status) }}</span>
                                 </span>
                             </td>
                             <td class="py-3 px-4 text-right">
-                                <div class="inline-flex items-center gap-2 justify-end">
+                                <div class="inline-flex items-center gap-1.5 justify-end">
                                     <!-- Edit Cabang Button -->
                                     <button type="button" onclick='openEditCabang(@json($cb))'
-                                        class="p-1 text-slate-400 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors" title="Edit Cabang">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-800 border border-slate-200 hover:border-blue-300 text-[11px] font-semibold shadow-2xs transition-colors cursor-pointer" title="Edit Cabang">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                         </svg>
+                                        <span>Edit</span>
                                     </button>
 
                                     <!-- Toggle Status Cabang -->
                                     <form method="POST" action="{{ route('web.pengaturan.cabang.toggle', $cb->id) }}" onsubmit="return confirm('{{ $cb->status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan' }} cabang {{ addslashes($cb->nama) }}?');" class="inline">
                                         @csrf
                                         @method('PATCH')
-                                        <button type="submit" class="px-2 py-0.5 rounded text-[10px] font-bold border transition-colors {{ $cb->status === 'aktif' ? 'text-amber-800 border-amber-300 bg-amber-50 hover:bg-amber-100' : 'text-emerald-800 border-emerald-300 bg-emerald-50 hover:bg-emerald-100' }}">
-                                            {{ $cb->status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan' }}
+                                        <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white shadow-2xs transition-colors cursor-pointer {{ $cb->status === 'aktif' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700' }}">
+                                            <span>{{ $cb->status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan' }}</span>
                                         </button>
                                     </form>
 
@@ -111,10 +113,11 @@
                                     <form method="POST" action="{{ route('web.pengaturan.cabang.destroy', $cb->id) }}" onsubmit="return confirm('Hapus cabang {{ addslashes($cb->nama) }} beserta akun pimpinannya? Tindakan ini tidak dapat dibatalkan.');" class="inline">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer" title="Hapus Cabang">
-                                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 text-[11px] font-semibold shadow-2xs transition-colors cursor-pointer" title="Hapus Cabang">
+                                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                             </svg>
+                                            <span>Hapus</span>
                                         </button>
                                     </form>
                                 </div>
