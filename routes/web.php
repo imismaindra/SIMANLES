@@ -132,6 +132,7 @@ Route::middleware(['auth', 'throttle:web'])->group(function () {
         Route::post('/cabang', [PengaturanController::class, 'storeCabang'])->name('web.pengaturan.cabang');
         Route::put('/cabang/{id}', [PengaturanController::class, 'updateCabang'])->name('web.pengaturan.cabang.update');
         Route::patch('/cabang/{id}/status', [PengaturanController::class, 'toggleCabangStatus'])->name('web.pengaturan.cabang.toggle');
+        Route::delete('/cabang/{id}', [PengaturanController::class, 'destroyCabang'])->name('web.pengaturan.cabang.destroy');
     });
 
     // 9. Audit Log & Keamanan Sistem (Khusus Pusat)

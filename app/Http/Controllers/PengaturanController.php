@@ -242,7 +242,15 @@ class PengaturanController extends Controller
     {
         $cabang = Cabang::findOrFail($id);
         $newStatus = $cabang->status === 'aktif' ? 'nonaktif' : 'aktif';
-        $cabang->update(['status' => $newStatus]);
+
+        DB::transaction(function () use ($cabang, $newStatus): void {
+            $cabang->update(['status' => $newStatus]);
+            User::where('role', 'cabang')
+                ->where('cabang_id', $cabang->id)
+                ->update(['is_active' => $newStatus === 'aktif']);
+        });
+
+        CabangContextService::clearCache();
 
         AuditService::log(
             'Ubah Status Cabang',
@@ -250,5 +258,42 @@ class PengaturanController extends Controller
         );
 
         return back()->with('success', "Status cabang {$cabang->nama} diubah menjadi {$newStatus}.");
+    }
+
+    /**
+     * Hapus cabang (hanya jika belum memiliki data siswa, guru, atau transaksi).
+     */
+    public function destroyCabang(string $id): RedirectResponse
+    {
+        $cabang = Cabang::findOrFail($id);
+
+        $hasData = DB::table('siswa')->where('cabang_id', $cabang->id)->exists()
+            || DB::table('guru_cabang')->where('cabang_id', $cabang->id)->exists()
+            || DB::table('transaksi')->where('cabang_id', $cabang->id)->exists()
+            || DB::table('pembayaran_spp')->where('cabang_id', $cabang->id)->exists();
+
+        if ($hasData) {
+            return back()->with('error', "Cabang {$cabang->nama} tidak dapat dihapus karena masih memiliki data siswa, guru, atau transaksi. Gunakan tombol Nonaktifkan agar histori tetap aman.");
+        }
+
+        $namaCabang = $cabang->nama;
+
+        DB::transaction(function () use ($cabang): void {
+            DB::table('qr_token')->where('cabang_id', $cabang->id)->delete();
+            DB::table('jadwal')->where('cabang_id', $cabang->id)->delete();
+            DB::table('absensi')->where('cabang_id', $cabang->id)->delete();
+            DB::table('catatan_belajar')->where('cabang_id', $cabang->id)->delete();
+            User::where('role', 'cabang')->where('cabang_id', $cabang->id)->delete();
+            $cabang->delete();
+        });
+
+        CabangContextService::clearCache();
+
+        AuditService::log(
+            'Hapus Cabang',
+            "Menghapus cabang {$namaCabang} beserta akun pimpinan cabangnya."
+        );
+
+        return back()->with('success', "Cabang {$namaCabang} berhasil dihapus.");
     }
 }
