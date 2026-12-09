@@ -11,9 +11,11 @@ use App\Services\CabangContextService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class PengaturanController extends Controller
 {
@@ -27,6 +29,15 @@ class PengaturanController extends Controller
         $cabangs = Cabang::withCount(['siswa' => fn ($q) => $q->where('status', 'aktif')])
             ->withCount('guru')
             ->get();
+
+        $pimpinanByCabang = User::where('role', 'cabang')
+            ->whereIn('cabang_id', $cabangs->pluck('id'))
+            ->get(['id', 'cabang_id', 'email'])
+            ->keyBy('cabang_id');
+
+        $cabangs->each(function (Cabang $cb) use ($pimpinanByCabang): void {
+            $cb->setAttribute('pimpinan_username', $pimpinanByCabang->get($cb->id)?->email ?? '');
+        });
 
         $tarifSpps = TarifSpp::all();
         $biayaPendaftaran = (float) Setting::get('biaya_pendaftaran', '100000');
@@ -119,29 +130,109 @@ class PengaturanController extends Controller
     }
 
     /**
-     * Perbarui data rincian cabang.
+     * Perbarui data rincian cabang beserta username/password pimpinan cabang.
      */
     public function updateCabang(Request $request, string $id): RedirectResponse
     {
+        $cabang = Cabang::findOrFail($id);
+        $pimpinan = User::where('role', 'cabang')->where('cabang_id', $cabang->id)->first();
+
         $validated = $request->validate([
             'nama' => 'required|string|max:150',
             'alamat' => 'nullable|string',
             'status' => 'nullable|in:aktif,nonaktif',
+            'pimpinan_username' => [
+                'nullable',
+                'string',
+                'max:100',
+                'regex:/^[a-zA-Z0-9._-]+$/',
+                Rule::unique('users', 'email')->ignore($pimpinan?->id),
+            ],
+            'pimpinan_password' => 'nullable|string|min:6',
+        ], [
+            'pimpinan_username.regex' => 'Username hanya boleh huruf, angka, titik, garis bawah, atau tanda hubung (tanpa spasi).',
+            'pimpinan_username.unique' => 'Username tersebut sudah digunakan akun lain.',
+            'pimpinan_password.min' => 'Password minimal 6 karakter.',
         ]);
 
-        $cabang = Cabang::findOrFail($id);
-        $cabang->update([
-            'nama' => $validated['nama'],
-            'alamat' => $validated['alamat'] ?? $cabang->alamat,
-            'status' => $validated['status'] ?? $cabang->status,
-        ]);
+        DB::transaction(function () use ($cabang, $pimpinan, $validated): void {
+            $cabang->update([
+                'nama' => $validated['nama'],
+                'alamat' => $validated['alamat'] ?? $cabang->alamat,
+                'status' => $validated['status'] ?? $cabang->status,
+            ]);
+
+            $newUsername = isset($validated['pimpinan_username']) ? strtolower(trim($validated['pimpinan_username'])) : '';
+            $newPassword = $validated['pimpinan_password'] ?? '';
+
+            if ($pimpinan) {
+                $userUpdates = ['name' => 'Pimpinan '.$cabang->nama];
+                if ($newUsername !== '') {
+                    $userUpdates['email'] = $newUsername;
+                }
+                if ($newPassword !== '') {
+                    $userUpdates['password'] = Hash::make($newPassword);
+                }
+                $pimpinan->update($userUpdates);
+            } elseif ($newUsername !== '' && $newPassword !== '') {
+                User::create([
+                    'name' => 'Pimpinan '.$cabang->nama,
+                    'email' => $newUsername,
+                    'password' => Hash::make($newPassword),
+                    'role' => 'cabang',
+                    'cabang_id' => $cabang->id,
+                    'is_active' => true,
+                ]);
+            }
+        });
 
         AuditService::log(
             'Update Data Cabang',
-            "Memperbarui data cabang {$cabang->nama} (Status: {$cabang->status})."
+            "Memperbarui data & akun cabang {$cabang->nama} (Status: {$cabang->status})."
         );
 
-        return back()->with('success', "Data cabang {$cabang->nama} berhasil diperbarui.");
+        return back()->with('success', "Data dan akun cabang {$cabang->nama} berhasil diperbarui.");
+    }
+
+    /**
+     * Perbarui username dan password akun Admin Pusat yang sedang login.
+     */
+    public function updateAkunPusat(Request $request): RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $validated = $request->validate([
+            'username' => [
+                'required',
+                'string',
+                'max:100',
+                'regex:/^[a-zA-Z0-9._-]+$/',
+                Rule::unique('users', 'email')->ignore($user->id),
+            ],
+            'password' => 'nullable|string|min:6',
+        ], [
+            'username.required' => 'Username Admin Pusat wajib diisi.',
+            'username.regex' => 'Username hanya boleh huruf, angka, titik, garis bawah, atau tanda hubung (tanpa spasi).',
+            'username.unique' => 'Username tersebut sudah digunakan akun lain.',
+            'password.min' => 'Password minimal 6 karakter.',
+        ]);
+
+        $newUsername = strtolower(trim($validated['username']));
+        $updates = ['email' => $newUsername];
+
+        if (! empty($validated['password'])) {
+            $updates['password'] = Hash::make($validated['password']);
+        }
+
+        $user->update($updates);
+
+        AuditService::log(
+            'Update Akun Pusat',
+            "Memperbarui kredensial Admin Pusat (username: {$newUsername})."
+        );
+
+        return back()->with('success', "Akun Admin Pusat berhasil diperbarui (Username: {$newUsername}).");
     }
 
     /**

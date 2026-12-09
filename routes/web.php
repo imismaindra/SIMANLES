@@ -127,6 +127,7 @@ Route::middleware(['auth', 'throttle:web'])->group(function () {
     // 8. Master Data, Tarif & Kelola Cabang (Khusus Pusat)
     Route::middleware('role:pusat')->prefix('pengaturan')->group(function () {
         Route::get('/', [PengaturanController::class, 'index'])->name('pengaturan.index');
+        Route::put('/akun-pusat', [PengaturanController::class, 'updateAkunPusat'])->name('web.pengaturan.akun-pusat');
         Route::post('/tarif', [PengaturanController::class, 'updateTarif'])->name('web.pengaturan.tarif');
         Route::post('/cabang', [PengaturanController::class, 'storeCabang'])->name('web.pengaturan.cabang');
         Route::put('/cabang/{id}', [PengaturanController::class, 'updateCabang'])->name('web.pengaturan.cabang.update');

@@ -69,6 +69,9 @@
                                     <span class="font-mono text-[10px] bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded text-slate-700 font-bold">
                                         {{ $cb->kode }}
                                     </span>
+                                    <span class="text-[10.5px] text-slate-500 font-mono">
+                                        Login: {{ $cb->pimpinan_username ?: '-' }}
+                                    </span>
                                 </div>
                             </td>
                             <td class="py-3 px-4 text-xs text-slate-600 max-w-sm">
@@ -230,6 +233,39 @@
         </div>
     </div>
 
+    <!-- Section: Akun Admin Pusat -->
+    <div class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-4">
+        <div class="pb-3 border-b border-slate-200/80">
+            <h2 class="font-bold text-slate-900 text-base">Akun Login Admin Pusat</h2>
+            <p class="text-xs text-slate-500">Ubah username atau password akun Admin Pusat yang sedang aktif</p>
+        </div>
+
+        <form method="POST" action="{{ route('web.pengaturan.akun-pusat') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+            @csrf
+            @method('PUT')
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Username Admin Pusat *</label>
+                <input type="text" name="username" required value="{{ old('username', auth()->user()?->email) }}"
+                    placeholder="Contoh: adminpusat"
+                    class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Password Baru (Opsional)</label>
+                <input type="password" name="password" minlength="6" placeholder="Kosongkan jika tidak ingin ubah"
+                    class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
+            </div>
+
+            <div>
+                <button type="submit"
+                    class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer">
+                    Simpan Akun Pusat
+                </button>
+            </div>
+        </form>
+    </div>
+
 </div>
 
 <!-- Modal: Tambah Cabang Baru -->
@@ -328,6 +364,20 @@
                     class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"></textarea>
             </div>
 
+            <div class="pt-3 border-t border-slate-200/80 space-y-3">
+                <p class="text-[11px] font-bold text-blue-900 uppercase tracking-wider">Akun Login Pimpinan Cabang</p>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Username Pimpinan Cabang</label>
+                    <input type="text" name="pimpinan_username" id="edit-cabang-username" placeholder="Contoh: cabangponokawan"
+                        class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Password Baru (Opsional)</label>
+                    <input type="password" name="pimpinan_password" id="edit-cabang-password" minlength="6" placeholder="Kosongkan jika tidak ingin mengubah"
+                        class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
+                </div>
+            </div>
+
             <div class="flex items-center justify-end gap-2.5 pt-2">
                 <button type="button" onclick="closeModal('modal-edit-cabang')"
                     class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 text-xs font-semibold">
@@ -349,6 +399,8 @@
         document.getElementById('edit-cabang-kode').value = data.kode || '';
         document.getElementById('edit-cabang-nama').value = data.nama || '';
         document.getElementById('edit-cabang-alamat').value = data.alamat || '';
+        document.getElementById('edit-cabang-username').value = data.pimpinan_username || '';
+        document.getElementById('edit-cabang-password').value = '';
 
         openModal('modal-edit-cabang');
     }
