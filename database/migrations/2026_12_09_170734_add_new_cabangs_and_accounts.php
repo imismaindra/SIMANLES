@@ -9,7 +9,7 @@ return new class extends Migration
     /**
      * Daftar cabang beserta akun pimpinan cabangnya.
      *
-     * @var list<array{id: string, kode: string, nama: string, alamat: string, kota: string, username: string, password: string, pimpinan_nama: string}>
+     * @var list<array{id: string, kode: string, nama: string, alamat: string, username: string, password: string, pimpinan_nama: string}>
      */
     private array $cabangs = [
         [
@@ -17,7 +17,6 @@ return new class extends Migration
             'kode' => 'CAB-PRB',
             'nama' => 'Cabang Prambon',
             'alamat' => 'Jl. Raya Prambon No. 12, Prambon, Sidoarjo',
-            'kota' => 'Sidoarjo',
             'username' => 'cabangprambon',
             'password' => 'prambon123',
             'pimpinan_nama' => 'Pimpinan Cabang Prambon',
@@ -27,7 +26,6 @@ return new class extends Migration
             'kode' => 'CAB-PNK',
             'nama' => 'Cabang Ponokawan',
             'alamat' => 'Jl. Raya Ponokawan No. 18, Krian, Sidoarjo',
-            'kota' => 'Sidoarjo',
             'username' => 'cabangponokawan',
             'password' => 'ponokawan123',
             'pimpinan_nama' => 'Pimpinan Cabang Ponokawan',
@@ -37,7 +35,6 @@ return new class extends Migration
             'kode' => 'CAB-BLB',
             'nama' => 'Cabang Balongbendo',
             'alamat' => 'Jl. Raya Balongbendo No. 45, Balongbendo, Sidoarjo',
-            'kota' => 'Sidoarjo',
             'username' => 'cabangbalongbendo',
             'password' => 'balongbendo123',
             'pimpinan_nama' => 'Pimpinan Cabang Balongbendo',
@@ -47,7 +44,6 @@ return new class extends Migration
             'kode' => 'CAB-JVR',
             'nama' => 'Cabang Java Residence',
             'alamat' => 'Perum Java Residence Blok A No. 8, Sidoarjo',
-            'kota' => 'Sidoarjo',
             'username' => 'cabangjava',
             'password' => 'java123',
             'pimpinan_nama' => 'Pimpinan Cabang Java Residence',
@@ -57,7 +53,6 @@ return new class extends Migration
             'kode' => 'CAB-WTG',
             'nama' => 'Cabang Watugolong',
             'alamat' => 'Jl. Raya Watugolong No. 27, Krian, Sidoarjo',
-            'kota' => 'Sidoarjo',
             'username' => 'cabangwatugolong',
             'password' => 'watugolong123',
             'pimpinan_nama' => 'Pimpinan Cabang Watugolong',
@@ -67,7 +62,6 @@ return new class extends Migration
             'kode' => 'CAB-KRP',
             'nama' => 'Cabang Karangpoh',
             'alamat' => 'Jl. Raya Karangpoh No. 33, Gresik',
-            'kota' => 'Gresik',
             'username' => 'cabangkarangpoh',
             'password' => 'karangpoh123',
             'pimpinan_nama' => 'Pimpinan Cabang Karangpoh',
@@ -77,7 +71,6 @@ return new class extends Migration
             'kode' => 'CAB-GDG',
             'nama' => 'Cabang Gondang',
             'alamat' => 'Jl. Raya Gondang No. 19, Mojokerto',
-            'kota' => 'Mojokerto',
             'username' => 'cabanggondang',
             'password' => 'gondang123',
             'pimpinan_nama' => 'Pimpinan Cabang Gondang',
@@ -87,7 +80,6 @@ return new class extends Migration
             'kode' => 'CAB-JKT',
             'nama' => 'Cabang Jakarta Selatan',
             'alamat' => 'Jakarta Selatan',
-            'kota' => 'Jakarta Selatan',
             'username' => 'cabangjaksel',
             'password' => 'jaksel123',
             'pimpinan_nama' => 'Pimpinan Cabang Jakarta Selatan',
@@ -120,7 +112,6 @@ return new class extends Migration
                     'kode' => $kode,
                     'nama' => $item['nama'],
                     'alamat' => $item['alamat'],
-                    'kota' => $item['kota'],
                     'status' => 'aktif',
                     'created_at' => $now,
                     'updated_at' => $now,
@@ -176,4 +167,3 @@ return new class extends Migration
         DB::table('cabang')->whereIn('id', $idsToDelete)->delete();
     }
 };
-
