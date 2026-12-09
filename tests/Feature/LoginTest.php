@@ -37,7 +37,7 @@ class LoginTest extends TestCase
     public function test_user_can_login_with_admin_credentials(): void
     {
         $response = $this->post('/login', [
-            'identifier' => 'admin@lespintar.id',
+            'identifier' => 'adminpusat',
             'password' => 'admin123',
         ]);
 
@@ -142,7 +142,7 @@ class LoginTest extends TestCase
     public function test_login_fails_with_invalid_credentials(): void
     {
         $response = $this->from('/login')->post('/login', [
-            'identifier' => 'admin@lespintar.id',
+            'identifier' => 'adminpusat',
             'password' => 'wrongpassword',
         ]);
 
@@ -170,7 +170,7 @@ class LoginTest extends TestCase
         $this->get('/pengaturan')->assertRedirect('/login');
 
         $response = $this->followingRedirects()->post('/login', [
-            'identifier' => 'cabang.ponokawan@lespintar.id',
+            'identifier' => 'cabangponokawan',
             'password' => 'cabang123',
         ]);
 

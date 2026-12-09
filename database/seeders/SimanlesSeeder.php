@@ -65,7 +65,7 @@ class SimanlesSeeder extends Seeder
         }
 
         // 4. Data Akun Pengguna Cabang & Pusat (users)
-        User::updateOrCreate(['email' => 'admin@lespintar.id'], [
+        User::updateOrCreate(['email' => 'adminpusat'], [
             'name' => 'Admin Pusat',
             'password' => Hash::make('admin123'),
             'role' => 'pusat',
@@ -73,7 +73,7 @@ class SimanlesSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        User::updateOrCreate(['email' => 'cabang.jaksel@lespintar.id'], [
+        User::updateOrCreate(['email' => 'cabangjaksel'], [
             'name' => 'Pimpinan Cabang Jakarta Selatan',
             'password' => Hash::make('cabang123'),
             'role' => 'cabang',
@@ -81,7 +81,7 @@ class SimanlesSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        User::updateOrCreate(['email' => 'cabang.ponokawan@lespintar.id'], [
+        User::updateOrCreate(['email' => 'cabangponokawan'], [
             'name' => 'Pimpinan Cabang Ponokawan',
             'password' => Hash::make('cabang123'),
             'role' => 'cabang',
