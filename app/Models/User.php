@@ -77,6 +77,10 @@ class User extends Authenticatable
             return asset('storage/'.$this->foto);
         }
 
+        if ($this->role !== 'guru') {
+            return null;
+        }
+
         $guru = $this->resolveGuru();
 
         if ($guru && ! empty($guru->foto)) {
@@ -107,6 +111,10 @@ class User extends Authenticatable
      */
     public function resolveGuru(): ?Guru
     {
+        if ($this->role !== 'guru') {
+            return null;
+        }
+
         if ($this->relationLoaded('guru') && $this->guru) {
             return $this->guru;
         }
@@ -123,13 +131,19 @@ class User extends Authenticatable
             return $this->resolvedGuruCache;
         }
 
-        if ($this->role !== 'guru' && ! $this->no_pegawai && ! $this->email) {
+        if (! $this->no_pegawai && ! $this->email) {
             return null;
         }
 
-        $this->resolvedGuruCache = Guru::where('user_id', $this->id)
-            ->when($this->no_pegawai, fn ($q) => $q->orWhere('no_pegawai', $this->no_pegawai))
-            ->when($this->email, fn ($q) => $q->orWhere('email', $this->email))
+        $this->resolvedGuruCache = Guru::query()
+            ->where(function ($q): void {
+                if ($this->no_pegawai) {
+                    $q->orWhere('no_pegawai', $this->no_pegawai);
+                }
+                if ($this->email) {
+                    $q->orWhere('email', $this->email);
+                }
+            })
             ->first();
 
         return $this->resolvedGuruCache;

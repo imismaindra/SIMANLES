@@ -59,7 +59,7 @@ class PresensiController extends Controller
         $guruCabang = Guru::query()
             ->select(['id', 'nama', 'no_pegawai', 'jenjang'])
             ->where('is_active', true)
-            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
+            ->forCabang($cabangId)
             ->orderBy('nama', 'asc')
             ->get();
 
@@ -88,8 +88,7 @@ class PresensiController extends Controller
             $nextTgl = Carbon::parse($targetTgl)->addDay()->toDateString();
             $riwayatQuery->where('tanggal', '>=', $targetTgl)->where('tanggal', '<', $nextTgl);
         } else {
-            $riwayatQuery->where('tanggal', '<', $today)
-                ->orderBy('tanggal', 'desc');
+            $riwayatQuery->where('tanggal', '<', $today);
         }
 
         $riwayatAbsensi = $riwayatQuery->orderBy('tanggal', 'desc')
@@ -109,7 +108,7 @@ class PresensiController extends Controller
         $belumHadir = $summary['belumHadir'];
         $persentaseKehadiran = $summary['persentaseKehadiran'];
         $currentCabang = $context['currentCabang'];
-        $qrAutoRotate = (bool) (Cabang::where('id', $cabangId)->value('qr_auto_rotate') ?? true);
+        $qrAutoRotate = (bool) ($currentCabang['qr_auto_rotate'] ?? true);
 
         return view('admin.presensi.index', compact(
             'activeQr',
@@ -148,7 +147,7 @@ class PresensiController extends Controller
         $guruList = Guru::query()
             ->select(['id', 'nama', 'no_pegawai', 'jenjang'])
             ->where('is_active', true)
-            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
+            ->forCabang($cabangId)
             ->orderBy('nama', 'asc')
             ->get();
 
@@ -457,89 +456,119 @@ class PresensiController extends Controller
         $isGuru = $user?->role === 'guru';
         $loggedGuru = $isGuru ? $user?->resolveGuru() : null;
 
-        $query = Absensi::with(['guru', 'cabang']);
+        $baseQuery = Absensi::query();
 
         if ($isGuru && $loggedGuru) {
-            $query->where('guru_id', $loggedGuru->id);
+            $baseQuery->where('absensi.guru_id', $loggedGuru->id);
         } else {
             if ($request->filled('cabang_id')) {
-                $query->where('cabang_id', $request->query('cabang_id'));
+                $baseQuery->where('absensi.cabang_id', $request->query('cabang_id'));
             } elseif ($context['viewRole'] !== 'pusat') {
-                $query->where('cabang_id', $cabangId);
+                $baseQuery->where('absensi.cabang_id', $cabangId);
             }
 
             if ($request->filled('guru_id')) {
-                $query->where('guru_id', $request->query('guru_id'));
+                $baseQuery->where('absensi.guru_id', $request->query('guru_id'));
             }
         }
 
         if ($request->filled('bulan') && $request->filled('tahun')) {
             $start = Carbon::create((int) $request->query('tahun'), (int) $request->query('bulan'), 1)->startOfMonth();
             $nextStart = (clone $start)->addMonth();
-            $query->where('tanggal', '>=', $start->toDateString())
-                ->where('tanggal', '<', $nextStart->toDateString());
+            $baseQuery->where('absensi.tanggal', '>=', $start->toDateString())
+                ->where('absensi.tanggal', '<', $nextStart->toDateString());
         } else {
             if ($request->filled('bulan')) {
-                $query->whereMonth('tanggal', $request->query('bulan'));
+                $baseQuery->whereMonth('absensi.tanggal', $request->query('bulan'));
             }
             if ($request->filled('tahun')) {
-                $query->where('tanggal', '>=', ((int) $request->query('tahun')).'-01-01')
-                    ->where('tanggal', '<', ((int) $request->query('tahun') + 1).'-01-01');
+                $baseQuery->where('absensi.tanggal', '>=', ((int) $request->query('tahun')).'-01-01')
+                    ->where('absensi.tanggal', '<', ((int) $request->query('tahun') + 1).'-01-01');
             }
         }
 
-        $riwayatPresensi = (clone $query)->orderBy('tanggal', 'desc')
-            ->orderBy('jam_datang', 'desc')
+        $riwayatPresensi = (clone $baseQuery)
+            ->with(['guru:id,nama,no_pegawai,jenjang,tipe_guru', 'cabang:id,nama,kode'])
+            ->orderBy('absensi.tanggal', 'desc')
+            ->orderBy('absensi.jam_datang', 'desc')
             ->paginate(25)
             ->withQueryString();
 
-        $statAgg = (clone $query)->selectRaw('
-            COUNT(*) as total_hadir,
-            COALESCE(SUM(CASE WHEN jam_pulang IS NOT NULL THEN 1 ELSE 0 END), 0) as total_selesai,
-            COALESCE(SUM(CASE WHEN jam_datang IS NOT NULL AND jam_pulang IS NULL THEN 1 ELSE 0 END), 0) as total_aktif_mengajar
-        ')->first();
+        $statAgg = (clone $baseQuery)
+            ->toBase()
+            ->selectRaw('
+                COUNT(*) as total_hadir,
+                COALESCE(SUM(CASE WHEN absensi.jam_pulang IS NOT NULL THEN 1 ELSE 0 END), 0) as total_selesai,
+                COALESCE(SUM(CASE WHEN absensi.jam_datang IS NOT NULL AND absensi.jam_pulang IS NULL THEN 1 ELSE 0 END), 0) as total_aktif_mengajar,
+                AVG(CASE WHEN absensi.jam_datang IS NOT NULL AND absensi.jam_pulang IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, absensi.jam_datang, absensi.jam_pulang) END) as avg_durasi
+            ')
+            ->first();
 
         $totalHadir = (int) ($statAgg?->total_hadir ?? 0);
         $totalSelesai = (int) ($statAgg?->total_selesai ?? 0);
         $totalAktifMengajar = (int) ($statAgg?->total_aktif_mengajar ?? 0);
+        $avgDurasi = (int) round((float) ($statAgg?->avg_durasi ?? 0));
 
-        $daftarGuru = Guru::query()
-            ->select(['id', 'nama', 'no_pegawai', 'jenjang'])
-            ->where('is_active', true)
-            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
-            ->orderBy('nama', 'asc')
-            ->get();
+        $daftarGuru = ! $isGuru
+            ? Guru::query()
+                ->select(['id', 'nama', 'no_pegawai', 'jenjang'])
+                ->where('is_active', true)
+                ->forCabang($cabangId)
+                ->orderBy('nama', 'asc')
+                ->get()
+            : collect();
 
         $rekapBulananGuru = collect();
-        $durasiSource = collect();
 
         if (! $isGuru) {
-            $rekapRows = (clone $query)
-                ->select(['id', 'guru_id', 'tanggal', 'jam_datang', 'jam_pulang', 'status_validasi', 'is_manual_override'])
-                ->with('guru:id,nama,jenjang')
+            $manualOverrideSql = "(absensi.is_manual_override = 1 AND absensi.status_validasi IS NOT NULL AND absensi.status_validasi <> '')";
+            $validCaseSql = "({$manualOverrideSql} AND absensi.status_validasi = 'valid')
+                OR (NOT {$manualOverrideSql} AND absensi.jam_datang IS NOT NULL AND (
+                    (absensi.metode = 'private_gps' AND absensi.jam_pulang IS NOT NULL AND absensi.lokasi_mulai IS NOT NULL AND absensi.lokasi_mulai <> '')
+                    OR (COALESCE(absensi.metode, '') <> 'private_gps' AND absensi.jam_pulang IS NOT NULL AND TIME(absensi.jam_datang) <= '18:00:59' AND TIME(absensi.jam_pulang) >= '20:00:00')
+                ))";
+            $tidakValidCaseSql = "({$manualOverrideSql} AND absensi.status_validasi = 'tidak_valid')
+                OR (NOT {$manualOverrideSql} AND (
+                    absensi.jam_datang IS NULL
+                    OR (absensi.metode = 'private_gps' AND absensi.jam_pulang IS NOT NULL AND (absensi.lokasi_mulai IS NULL OR absensi.lokasi_mulai = ''))
+                    OR (COALESCE(absensi.metode, '') <> 'private_gps' AND (
+                        (absensi.jam_pulang IS NULL AND TIME(absensi.jam_datang) > '18:00:59')
+                        OR (absensi.jam_pulang IS NOT NULL AND (TIME(absensi.jam_datang) > '18:00:59' OR TIME(absensi.jam_pulang) < '20:00:00'))
+                    ))
+                ))";
+
+            $rekapRows = (clone $baseQuery)
+                ->toBase()
+                ->leftJoin('guru', 'guru.id', '=', 'absensi.guru_id')
+                ->selectRaw("
+                    COALESCE(DATE_FORMAT(absensi.tanggal, '%Y-%m'), 'lainnya') as month_key,
+                    absensi.guru_id,
+                    COALESCE(guru.nama, 'Guru') as guru_nama,
+                    guru.jenjang as guru_jenjang,
+                    COALESCE(SUM(CASE WHEN {$validCaseSql} THEN 1 ELSE 0 END), 0) as valid_count,
+                    COALESCE(SUM(CASE WHEN {$tidakValidCaseSql} THEN 1 ELSE 0 END), 0) as tidak_valid_count,
+                    COUNT(*) as total_count
+                ")
+                ->groupByRaw("COALESCE(DATE_FORMAT(absensi.tanggal, '%Y-%m'), 'lainnya'), absensi.guru_id, guru.nama, guru.jenjang")
                 ->get();
 
-            $durasiSource = $rekapRows->filter(fn ($log) => $log->jam_datang && $log->jam_pulang);
-
             $rekapBulananGuru = $rekapRows
-                ->groupBy(fn ($item) => $item->tanggal ? $item->tanggal->format('Y-m') : 'lainnya')
+                ->groupBy('month_key')
                 ->sortKeysDesc()
                 ->map(function ($monthItems, $monthKey) {
-                    $firstDate = $monthItems->first()?->tanggal;
-                    $gurus = $monthItems
-                        ->groupBy('guru_id')
-                        ->map(function ($guruItems) {
-                            $guru = $guruItems->first()?->guru;
+                    $firstDate = ($monthKey !== 'lainnya')
+                        ? Carbon::createFromFormat('!Y-m', $monthKey)
+                        : null;
 
-                            return [
-                                'guru_id' => $guruItems->first()?->guru_id,
-                                'nama' => $guru?->nama ?? 'Guru',
-                                'kualifikasi' => $guru?->jenjang,
-                                'valid' => $guruItems->where('validitas', 'valid')->count(),
-                                'tidak_valid' => $guruItems->where('validitas', 'tidak_valid')->count(),
-                                'total' => $guruItems->count(),
-                            ];
-                        })
+                    $gurus = $monthItems
+                        ->map(fn ($row) => [
+                            'guru_id' => $row->guru_id,
+                            'nama' => $row->guru_nama ?? 'Guru',
+                            'kualifikasi' => $row->guru_jenjang,
+                            'valid' => (int) $row->valid_count,
+                            'tidak_valid' => (int) $row->tidak_valid_count,
+                            'total' => (int) $row->total_count,
+                        ])
                         ->sortBy('nama', SORT_NATURAL | SORT_FLAG_CASE)
                         ->values();
 
@@ -548,29 +577,14 @@ class PresensiController extends Controller
                         'month_label' => $firstDate ? $firstDate->locale('id')->translatedFormat('F Y') : 'Lainnya',
                         'bulan' => $firstDate?->month,
                         'tahun' => $firstDate?->year,
-                        'total_valid' => $monthItems->where('validitas', 'valid')->count(),
-                        'total_tidak_valid' => $monthItems->where('validitas', 'tidak_valid')->count(),
-                        'total_semua' => $monthItems->count(),
+                        'total_valid' => (int) $gurus->sum('valid'),
+                        'total_tidak_valid' => (int) $gurus->sum('tidak_valid'),
+                        'total_semua' => (int) $gurus->sum('total'),
                         'gurus' => $gurus,
                     ];
                 })
                 ->values();
-        } else {
-            $durasiSource = (clone $query)
-                ->whereNotNull('jam_datang')
-                ->whereNotNull('jam_pulang')
-                ->get(['jam_datang', 'jam_pulang']);
         }
-
-        $totalMenit = 0;
-        $durasiCount = 0;
-        foreach ($durasiSource as $log) {
-            if ($log->jam_datang && $log->jam_pulang) {
-                $totalMenit += $log->jam_datang->diffInMinutes($log->jam_pulang);
-                $durasiCount++;
-            }
-        }
-        $avgDurasi = $durasiCount > 0 ? round($totalMenit / $durasiCount) : 0;
 
         $currentCabang = $context['currentCabang'];
 

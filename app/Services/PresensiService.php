@@ -360,7 +360,7 @@ class PresensiService
 
             // 2. Total seluruh guru aktif yang teralokasi di cabang ini
             $totalGuruCabang = Guru::where('is_active', true)
-                ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
+                ->forCabang($cabangId)
                 ->count();
 
             return [

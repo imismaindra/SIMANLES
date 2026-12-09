@@ -126,9 +126,10 @@ class GuruService
         return DB::transaction(function () use ($cabangId) {
             // Ambil guru yang terafiliasi dengan cabang ini dan berstatus aktif
             $gurus = Guru::with('guruJenjang')
-                ->whereHas('cabang', function ($q) use ($cabangId) {
-                    $q->where('cabang.id', $cabangId);
-                })->where('is_active', true)->lockForUpdate()->get();
+                ->forCabang($cabangId)
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->get();
 
             // Peta sisa kuota tiap guru (1 query dengan row lock)
             $guruIds = $gurus->pluck('id')->all();
@@ -305,16 +306,18 @@ class GuruService
             $normalizedEmail = $guru->email ? strtolower(trim($guru->email)) : null;
             $normalizedNip = $guru->no_pegawai ? strtolower(trim($guru->no_pegawai)) : null;
 
-            $user = User::query()
-                ->where(function ($q) use ($normalizedEmail, $normalizedNip) {
-                    if ($normalizedEmail) {
-                        $q->orWhereRaw('LOWER(email) = ?', [$normalizedEmail]);
-                    }
-                    if ($normalizedNip) {
-                        $q->orWhereRaw('LOWER(no_pegawai) = ?', [$normalizedNip]);
-                    }
-                })
-                ->first();
+            $user = ($normalizedEmail || $normalizedNip)
+                ? User::query()
+                    ->where(function ($q) use ($normalizedEmail, $normalizedNip) {
+                        if ($normalizedEmail) {
+                            $q->orWhere('email', $normalizedEmail);
+                        }
+                        if ($normalizedNip) {
+                            $q->orWhere('no_pegawai', $normalizedNip);
+                        }
+                    })
+                    ->first()
+                : null;
 
             $tglLahir = $this->normalizeTanggalLahir($guru->tanggal_lahir);
             $cabangId = $guru->cabang()->value('cabang.id');
@@ -389,7 +392,7 @@ class GuruService
     {
         do {
             $email = 'guru_'.mt_rand(1000, 99999).'@lespintar.id';
-        } while (User::whereRaw('LOWER(email) = ?', [$email])->exists() || Guru::whereRaw('LOWER(email) = ?', [$email])->exists());
+        } while (User::where('email', $email)->exists() || Guru::where('email', $email)->exists());
 
         return $email;
     }

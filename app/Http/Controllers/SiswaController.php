@@ -28,7 +28,7 @@ class SiswaController extends Controller
         $context = $contextService->getContext($request);
         $cabangId = $context['cabangId'];
 
-        $query = Siswa::with(['guru', 'cabang']);
+        $query = Siswa::with(['guru:id,nama', 'cabang:id,nama,kode']);
 
         // Filter Cabang
         if ($request->filled('cabang_id')) {
@@ -76,7 +76,7 @@ class SiswaController extends Controller
             $baseStatQuery->where('cabang_id', $cabangId);
         }
 
-        $statAgg = $baseStatQuery->selectRaw("
+        $statAgg = $baseStatQuery->toBase()->selectRaw("
             COUNT(*) as total_siswa,
             COALESCE(SUM(CASE WHEN status = 'aktif' THEN 1 ELSE 0 END), 0) as total_aktif,
             COALESCE(SUM(CASE WHEN status = 'aktif' AND guru_id IS NULL THEN 1 ELSE 0 END), 0) as total_belum_ada_guru,
@@ -99,8 +99,10 @@ class SiswaController extends Controller
         $countSma = (int) ($statAgg?->count_sma ?? 0);
 
         // Daftar Guru Cabang untuk dropdown penugasan / form
-        $daftarGuru = Guru::withCount(['siswa' => fn ($q) => $q->where('status', 'aktif')])
-            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
+        $daftarGuru = Guru::select(['id', 'nama', 'jenjang', 'tipe_guru'])
+            ->withCount(['siswa' => fn ($q) => $q->where('status', 'aktif')])
+            ->forCabang($cabangId)
+            ->orderBy('nama')
             ->get();
 
         $biayaPendaftaranBaku = (float) Setting::get('biaya_pendaftaran', '100000');

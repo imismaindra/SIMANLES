@@ -14,6 +14,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -36,7 +37,7 @@ class GuruController extends Controller
             'user:id,foto,no_pegawai,email',
         ])
             ->where('is_active', true)
-            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
+            ->forCabang($cabangId)
             ->orderBy('nama', 'asc')
             ->get()
             ->sortBy(fn (Guru $g): string => sprintf(

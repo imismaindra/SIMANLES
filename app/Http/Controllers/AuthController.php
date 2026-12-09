@@ -15,7 +15,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
@@ -103,39 +102,35 @@ class AuthController extends Controller
             }
         };
 
-        $isCaseInsensitiveDriver = in_array(DB::getDriverName(), ['mysql', 'mariadb'], true);
-
-        // 1. Exact email / NIP match pada tabel users
+        // 1. Exact email / NIP match pada tabel users (utf8mb4_unicode_ci case-insensitive)
         User::query()
-            ->when(
-                $isCaseInsensitiveDriver,
-                fn ($q) => $q->where('email', $normalized)->orWhere('no_pegawai', $normalized),
-                fn ($q) => $q->whereRaw('LOWER(email) = ?', [$normalized])->orWhereRaw('LOWER(no_pegawai) = ?', [$normalized])
-            )
+            ->where(function ($q) use ($normalized): void {
+                $q->where('email', $normalized)
+                    ->orWhere('no_pegawai', $normalized);
+            })
             ->get()
             ->each($pushUser);
 
         // 2. Exact email / NIP match pada tabel guru (auto-provision User bila belum tertaut)
         Guru::with('user')
-            ->when(
-                $isCaseInsensitiveDriver,
-                fn ($q) => $q->where('email', $normalized)->orWhere('no_pegawai', $normalized),
-                fn ($q) => $q->whereRaw('LOWER(email) = ?', [$normalized])->orWhereRaw('LOWER(no_pegawai) = ?', [$normalized])
-            )
+            ->where(function ($q) use ($normalized): void {
+                $q->where('email', $normalized)
+                    ->orWhere('no_pegawai', $normalized);
+            })
             ->get()
             ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
 
         // 3. NIP tanpa tanda hubung / spasi (mis. nip3102 -> NIP-3102)
         if ($candidates->isEmpty() && $compact !== '') {
             User::whereNotNull('no_pegawai')
-                ->whereRaw("REPLACE(REPLACE(LOWER(no_pegawai), '-', ''), ' ', '') = ?", [$compact])
+                ->whereRaw("REPLACE(REPLACE(no_pegawai, '-', ''), ' ', '') = ?", [$compact])
                 ->get()
                 ->each($pushUser);
 
             if ($candidates->isEmpty()) {
                 Guru::with('user')
                     ->whereNotNull('no_pegawai')
-                    ->whereRaw("REPLACE(REPLACE(LOWER(no_pegawai), '-', ''), ' ', '') = ?", [$compact])
+                    ->whereRaw("REPLACE(REPLACE(no_pegawai, '-', ''), ' ', '') = ?", [$compact])
                     ->get()
                     ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
             }
@@ -144,11 +139,7 @@ class AuthController extends Controller
         // 4. Local-part email untuk akun guru/user tanpa domain (mis. nip3102 -> nip3102@...)
         if ($candidates->isEmpty() && preg_match('/^[a-z0-9.+-]+$/', $normalized) === 1) {
             User::query()
-                ->when(
-                    $isCaseInsensitiveDriver,
-                    fn ($q) => $q->where('email', 'like', $normalized.'@%'),
-                    fn ($q) => $q->whereRaw('LOWER(email) LIKE ?', [$normalized.'@%'])
-                )
+                ->where('email', 'like', $normalized.'@%')
                 ->get()
                 ->each($pushUser);
         }
@@ -156,8 +147,7 @@ class AuthController extends Controller
         // 5. Nomor HP Guru
         if ($candidates->isEmpty() && $digits !== '' && ! str_contains($identifier, '@')) {
             Guru::with('user')
-                ->where('no_telp', $identifier)
-                ->orWhere('no_telp', $digits)
+                ->whereIn('no_telp', array_values(array_unique([$identifier, $digits])))
                 ->get()
                 ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
         }
@@ -175,17 +165,19 @@ class AuthController extends Controller
             ]));
 
             User::where('role', 'guru')
-                ->where(function ($q) use ($nameVariants, $compact) {
-                    $q->whereIn(DB::raw('LOWER(name)'), $nameVariants)
-                        ->orWhereRaw("REPLACE(LOWER(name), ' ', '') = ?", [$compact]);
+                ->where(function ($q) use ($nameVariants, $compact): void {
+                    $q->whereIn('name', $nameVariants)
+                        ->orWhereRaw("REPLACE(name, ' ', '') = ?", [$compact]);
                 })
                 ->get()
                 ->each($pushUser);
 
             if ($candidates->isEmpty()) {
                 Guru::with('user')
-                    ->whereIn(DB::raw('LOWER(nama)'), $nameVariants)
-                    ->orWhereRaw("REPLACE(LOWER(nama), ' ', '') = ?", [$compact])
+                    ->where(function ($q) use ($nameVariants, $compact): void {
+                        $q->whereIn('nama', $nameVariants)
+                            ->orWhereRaw("REPLACE(nama, ' ', '') = ?", [$compact]);
+                    })
                     ->get()
                     ->each(fn (Guru $g) => $pushUser($g->user ?? $guruService->ensureGuruAccount($g)));
             }
@@ -193,8 +185,7 @@ class AuthController extends Controller
 
         // 7. Login Orang Tua via No. HP Ortu (auto-provision akun jika belum ada)
         if ($candidates->isEmpty() && $digits !== '' && ! str_contains($identifier, '@')) {
-            $siswaOrtu = Siswa::where('no_telp_ortu', $identifier)
-                ->orWhere('no_telp_ortu', $digits)
+            $siswaOrtu = Siswa::whereIn('no_telp_ortu', array_values(array_unique([$identifier, $digits])))
                 ->first();
             if ($siswaOrtu) {
                 $pushUser(app(SiswaService::class)->ensureParentAccount($siswaOrtu));

@@ -71,6 +71,7 @@ class AdminDashboardController extends Controller
         $siswaAgg = Siswa::query()
             ->where('cabang_id', $cabangId)
             ->where('status', 'aktif')
+            ->toBase()
             ->selectRaw("
                 COUNT(*) as total,
                 COALESCE(SUM(CASE WHEN guru_id IS NULL THEN 1 ELSE 0 END), 0) as unassigned,
@@ -91,7 +92,7 @@ class AdminDashboardController extends Controller
         $branchGurus = Guru::with(['guruJenjang'])
             ->withCount(['siswa as active_students_count' => fn ($q) => $q->where('status', 'aktif')])
             ->where('is_active', true)
-            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
+            ->forCabang($cabangId)
             ->get();
 
         $totalGuru = $branchGurus->count();
@@ -104,6 +105,7 @@ class AdminDashboardController extends Controller
 
         $kasAgg = Transaksi::query()
             ->where('cabang_id', $cabangId)
+            ->toBase()
             ->selectRaw("
                 COALESCE(SUM(CASE WHEN tipe = 'masuk' THEN nominal ELSE 0 END), 0) as masuk,
                 COALESCE(SUM(CASE WHEN tipe = 'keluar' THEN nominal ELSE 0 END), 0) as keluar
@@ -115,6 +117,7 @@ class AdminDashboardController extends Controller
 
         $sppAgg = PembayaranSpp::query()
             ->where('cabang_id', $cabangId)
+            ->toBase()
             ->selectRaw("
                 COALESCE(SUM(CASE WHEN status = 'lunas' THEN 1 ELSE 0 END), 0) as terbayar,
                 COALESCE(SUM(CASE WHEN status = 'belum_bayar' THEN 1 ELSE 0 END), 0) as tertunggak,
@@ -226,7 +229,7 @@ class AdminDashboardController extends Controller
             }
         }
 
-        $qrAutoRotate = (bool) (Cabang::where('id', $cabangId)->value('qr_auto_rotate') ?? true);
+        $qrAutoRotate = (bool) ($currentCabang['qr_auto_rotate'] ?? true);
 
         if ($qrTokenModel && ! $qrTokenModel->isExpired()) {
             $qrTokenSession = [
@@ -256,7 +259,7 @@ class AdminDashboardController extends Controller
         $unassignedDb = Siswa::where('cabang_id', $cabangId)
             ->where('status', 'aktif')
             ->whereNull('guru_id')
-            ->get();
+            ->get(['id', 'nama', 'jenjang', 'kelas', 'created_at', 'no_telp_ortu', 'nama_ibu']);
 
         if ($unassignedDb->isNotEmpty()) {
             $unassignedStudents = $unassignedDb->map(fn ($s) => [
@@ -310,7 +313,9 @@ class AdminDashboardController extends Controller
         ))->values()->all();
 
         // 7. Jadwal Sesi Mengajar Hari Ini
-        $jadwals = Jadwal::with(['guru', 'siswa'])->where('cabang_id', $cabangId)->get();
+        $jadwals = Jadwal::with(['guru:id,nama', 'siswa:id,nama,jenjang,kelas'])
+            ->where('cabang_id', $cabangId)
+            ->get(['id', 'guru_id', 'siswa_id', 'jam_mulai', 'jam_selesai']);
         if ($jadwals->isNotEmpty()) {
             $todaySchedules = $jadwals->map(fn ($j) => [
                 'id' => $j->id,
@@ -328,7 +333,7 @@ class AdminDashboardController extends Controller
         }
 
         // 8. Riwayat Pembayaran SPP & Kwitansi Resmi
-        $sppDb = PembayaranSpp::with('siswa')->where('cabang_id', $cabangId)->latest('created_at')->take(6)->get();
+        $sppDb = PembayaranSpp::with('siswa:id,nama,jenjang,kelas,no_telp_ortu')->where('cabang_id', $cabangId)->latest('created_at')->take(6)->get();
         if ($sppDb->isNotEmpty()) {
             $recentPayments = $sppDb->map(fn ($p) => [
                 'id' => $p->id,
@@ -402,7 +407,7 @@ class AdminDashboardController extends Controller
         $currentCabang = $context['currentCabang'];
         $viewRole = 'pusat';
 
-        $cabangs = Cabang::orderBy('nama')->get();
+        $cabangs = Cabang::orderBy('nama')->get(['id', 'kode', 'nama', 'alamat', 'status', 'qr_auto_rotate']);
 
         $now = now();
         $currentMonth = $now->month;
@@ -414,6 +419,7 @@ class AdminDashboardController extends Controller
 
         // 1. Agregat SQL per cabang (menghindari hidrasi ribuan model ke memori)
         $siswaByCabang = Siswa::query()
+            ->toBase()
             ->selectRaw("
                 cabang_id,
                 COALESCE(SUM(CASE WHEN status = 'aktif' THEN 1 ELSE 0 END), 0) as siswa_aktif,
@@ -451,6 +457,7 @@ class AdminDashboardController extends Controller
             : collect();
 
         $kasByCabang = Transaksi::query()
+            ->toBase()
             ->selectRaw(
                 "cabang_id,
                 COALESCE(SUM(CASE WHEN tipe = 'masuk' THEN nominal ELSE 0 END), 0) as masuk_total,
@@ -466,6 +473,7 @@ class AdminDashboardController extends Controller
         $sppByCabang = PembayaranSpp::query()
             ->where('bulan', $currentMonth)
             ->where('tahun', $currentYear)
+            ->toBase()
             ->selectRaw("
                 cabang_id,
                 COALESCE(SUM(CASE WHEN status = 'lunas' THEN nominal ELSE 0 END), 0) as lunas_nominal,
@@ -705,6 +713,7 @@ class AdminDashboardController extends Controller
             ->when($cabangId, fn ($q) => $q->where('cabang_id', $cabangId))
             ->where('tanggal', '>=', $rangeStart)
             ->where('tanggal', '<', $rangeEnd)
+            ->toBase()
             ->selectRaw(implode(', ', $selectExprs), $bindings)
             ->first();
 

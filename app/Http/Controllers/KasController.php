@@ -54,16 +54,6 @@ class KasController extends Controller
         // Rekapitulasi Laba Rugi periode ini
         $rekap = $service->getRekapLabaRugi($cabangId, $selectedBulan, $selectedTahun);
 
-        $rincianMasuk = $transaksiList->where('tipe', 'masuk')
-            ->groupBy('kategori')
-            ->map(fn ($items) => (float) $items->sum('nominal'))
-            ->all();
-
-        $rincianKeluar = $transaksiList->where('tipe', 'keluar')
-            ->groupBy('kategori')
-            ->map(fn ($items) => (float) $items->sum('nominal'))
-            ->all();
-
         // Kategori-kategori yang sudah ada di database untuk filter
         $kategoriList = Transaksi::where('cabang_id', $cabangId)
             ->whereNotNull('kategori')
@@ -152,7 +142,7 @@ class KasController extends Controller
     /**
      * Unduh laporan keuangan bulanan (SPP siswa, kas masuk, pengeluaran & saldo) dalam format PDF.
      */
-    public function downloadPdf(Request $request, CabangContextService $contextService, KasService $service): Response
+    public function downloadPdf(Request $request, CabangContextService $contextService): Response
     {
         $context = $contextService->getContext($request);
         $cabangId = $context['cabangId'];
@@ -171,8 +161,6 @@ class KasController extends Controller
             ->orderBy('created_at', 'asc')
             ->get();
 
-        $rekap = $service->getRekapLabaRugi($cabangId, $selectedBulan, $selectedTahun);
-
         $rincianMasuk = $transaksiList->where('tipe', 'masuk')
             ->groupBy('kategori')
             ->map(fn ($items) => (float) $items->sum('nominal'))
@@ -182,6 +170,23 @@ class KasController extends Controller
             ->groupBy('kategori')
             ->map(fn ($items) => (float) $items->sum('nominal'))
             ->all();
+
+        $totalMasuk = array_sum($rincianMasuk);
+        $totalKeluar = array_sum($rincianKeluar);
+        $rincianKategori = [];
+        foreach ($rincianMasuk as $kat => $nom) {
+            $rincianKategori[$kat] = ($rincianKategori[$kat] ?? 0.0) + $nom;
+        }
+        foreach ($rincianKeluar as $kat => $nom) {
+            $rincianKategori[$kat] = ($rincianKategori[$kat] ?? 0.0) + $nom;
+        }
+
+        $rekap = [
+            'total_masuk' => $totalMasuk,
+            'total_keluar' => $totalKeluar,
+            'saldo_bersih' => $totalMasuk - $totalKeluar,
+            'rincian_kategori' => $rincianKategori,
+        ];
 
         $sppList = PembayaranSpp::with('siswa:id,nama,jenjang,kelas')
             ->where('cabang_id', $cabangId)
