@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\TemplateExcelExport;
 use App\Imports\SiswaImport;
 use App\Models\Cabang;
 use App\Models\Guru;
@@ -15,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SiswaController extends Controller
 {
@@ -26,7 +28,7 @@ class SiswaController extends Controller
         $context = $contextService->getContext($request);
         $cabangId = $context['cabangId'];
 
-        $query = Siswa::with(['guru', 'cabang']);
+        $query = Siswa::with(['guru:id,nama', 'cabang:id,nama,kode']);
 
         // Filter Cabang
         if ($request->filled('cabang_id')) {
@@ -74,7 +76,7 @@ class SiswaController extends Controller
             $baseStatQuery->where('cabang_id', $cabangId);
         }
 
-        $statAgg = $baseStatQuery->selectRaw("
+        $statAgg = $baseStatQuery->toBase()->selectRaw("
             COUNT(*) as total_siswa,
             COALESCE(SUM(CASE WHEN status = 'aktif' THEN 1 ELSE 0 END), 0) as total_aktif,
             COALESCE(SUM(CASE WHEN status = 'aktif' AND guru_id IS NULL THEN 1 ELSE 0 END), 0) as total_belum_ada_guru,
@@ -97,8 +99,10 @@ class SiswaController extends Controller
         $countSma = (int) ($statAgg?->count_sma ?? 0);
 
         // Daftar Guru Cabang untuk dropdown penugasan / form
-        $daftarGuru = Guru::withCount(['siswa' => fn ($q) => $q->where('status', 'aktif')])
-            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
+        $daftarGuru = Guru::select(['id', 'nama', 'jenjang', 'tipe_guru'])
+            ->withCount(['siswa' => fn ($q) => $q->where('status', 'aktif')])
+            ->forCabang($cabangId)
+            ->orderBy('nama')
             ->get();
 
         $biayaPendaftaranBaku = (float) Setting::get('biaya_pendaftaran', '100000');
@@ -260,8 +264,9 @@ class SiswaController extends Controller
      */
     public function destroy(Request $request, string $id, SiswaService $service): JsonResponse|RedirectResponse
     {
-        $siswa = Siswa::find($id);
-        $nama = $siswa ? $siswa->nama : $id;
+        $siswa = Siswa::findOrFail($id);
+        $this->assertCabangAccess($siswa->cabang_id);
+        $nama = $siswa->nama;
 
         $service->softDelete($id);
 
@@ -278,5 +283,19 @@ class SiswaController extends Controller
         }
 
         return back()->with('success', 'Data siswa berhasil dihapus.');
+    }
+
+    /**
+     * Unduh template Excel (.xlsx) untuk import data siswa.
+     */
+    public function downloadTemplate(): BinaryFileResponse
+    {
+        return Excel::download(
+            new TemplateExcelExport(
+                ['nama', 'kelas', 'tempat_lahir', 'tanggal_lahir', 'alamat', 'nama_ibu', 'no_telp_ortu'],
+                [['Budi Santoso', 4, 'Sidoarjo', '2016-05-10', 'Jl. Melati No. 5, Sidoarjo', 'Ibu Siti Aminah', '081234567890']]
+            ),
+            'template-import-siswa.xlsx'
+        );
     }
 }

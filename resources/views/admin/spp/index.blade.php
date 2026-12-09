@@ -17,14 +17,23 @@
                 </div>
             </div>
 
-            <!-- Trigger Generate Billing Massal -->
-            <button type="button" onclick="openModal('modal-generate-billing')"
-                class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white font-bold text-sm shadow-sm transition-colors shrink-0 cursor-pointer">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                </svg>
-                <span>Generate Tagihan Massal</span>
-            </button>
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                <a href="{{ route('web.kas.laporan-pdf', ['bulan' => $selectedBulan, 'tahun' => $selectedTahun, 'cabang_id' => $currentCabang['id']]) }}"
+                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm shadow-sm transition-colors">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span>Unduh Laporan PDF</span>
+                </a>
+                <button type="button" onclick="openModal('modal-generate-billing')"
+                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                    </svg>
+                    <span>Generate Tagihan Massal</span>
+                </button>
+            </div>
         </div>
 
         <!-- 4 Metric SPP Strip -->
@@ -174,15 +183,32 @@
                                 Rp {{ number_format($item->nominal, 0, ',', '.') }}
                             </td>
                             <td class="py-3 px-4 text-center">
-                                @if($item->status === 'lunas')
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
-                                        Lunas
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
-                                        Belum Bayar
-                                    </span>
-                                @endif
+                                @php
+                                    $unpaidItems = $unpaidBySiswa->get($item->siswa_id, collect());
+                                    $overdueItems = $unpaidItems->where('is_overdue', true)->values();
+                                    $overdueCount = $overdueItems->count();
+                                    $overdueMonths = $overdueItems->pluck('short_label')->implode(', ');
+                                @endphp
+                                <div class="flex flex-col items-center gap-1">
+                                    @if($overdueCount > 0)
+                                        @if($item->status !== 'lunas')
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                                                Belum Bayar
+                                            </span>
+                                        @endif
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap" title="Menunggak: {{ $overdueMonths }}">
+                                            Nunggak {{ $overdueCount }} bulan ({{ $overdueMonths }})
+                                        </span>
+                                    @elseif($item->status === 'lunas')
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                                            Lunas
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                                            Belum Bayar
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
                             <td class="py-3 px-4 text-xs whitespace-nowrap">
                                 @if($item->tanggal_bayar)
@@ -199,20 +225,27 @@
                                         data-kelas="{{ trim(($item->siswa->jenjang ?? '').' · Kelas '.($item->siswa->kelas ?? '')) }}"
                                         data-periode="{{ ($namaBulanList[$item->bulan] ?? $item->bulan).' '.$item->tahun }}"
                                         data-nominal="Rp {{ number_format($item->nominal, 0, ',', '.') }}"
-                                        data-status="{{ $item->status === 'lunas' ? 'Lunas' : 'Belum Bayar' }}"
+                                        data-status="{{ $overdueCount > 0 ? 'Nunggak ' . $overdueCount . ' bulan (' . $overdueMonths . ')' : ($item->status === 'lunas' ? 'Lunas' : 'Belum Bayar') }}"
                                         data-tanggal="{{ $item->tanggal_bayar ? \Illuminate\Support\Carbon::parse($item->tanggal_bayar)->format('d/m/Y') : '-' }}"
                                         data-kwitansi="{{ $item->no_kwitansi ?: '-' }}"
                                         data-penyetor="{{ $item->nama_pembayar ?: '-' }}"
                                         class="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-semibold transition-colors">
                                         Detail
                                     </button>
-                                    @if($item->status !== 'lunas')
+                                    @if($item->status !== 'lunas' || $overdueCount > 0)
                                         <!-- Tombol Bayar SPP -->
-                                        <button type="button" onclick="openBayarModal('{{ $item->id }}', '{{ $item->siswa->nama ?? 'Siswa' }}', '{{ $item->nominal }}', '{{ $item->siswa->nama_ibu ?? '' }}')"
+                                        <button type="button"
+                                            onclick="openBayarModal(this)"
+                                            data-id="{{ $item->id }}"
+                                            data-siswa="{{ $item->siswa->nama ?? 'Siswa' }}"
+                                            data-nominal="{{ $item->nominal }}"
+                                            data-ibu="{{ $item->siswa->nama_ibu ?? '' }}"
+                                            data-unpaid='@json($unpaidItems)'
                                             class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs transition-colors">
                                             &check; Bayar
                                         </button>
-                                    @else
+                                    @endif
+                                    @if($item->status === 'lunas')
                                         <!-- Cetak Kwitansi Resmi -->
                                         <a href="{{ route('web.spp.kwitansi', $item->id) }}" target="_blank"
                                             class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold" title="Cetak Kwitansi">
@@ -272,6 +305,12 @@
 
         <form id="form-bayar-spp" method="POST" action="" class="space-y-4">
             @csrf
+            <div>
+                <label for="bayar-spp-select" class="block text-xs font-semibold text-slate-700 mb-1">Pilih Bulan Tagihan</label>
+                <select id="bayar-spp-select" onchange="onSelectBayarSppMonth(this)"
+                    class="w-full px-3 py-2 text-xs font-semibold text-slate-900 bg-white rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </select>
+            </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nominal Tagihan</label>
                 <input type="text" id="bayar-nominal-display" readonly
@@ -423,13 +462,53 @@
         openModal('modal-detail-spp');
     }
 
-    function openBayarModal(sppId, namaSiswa, nominal, namaIbu) {
+    function onSelectBayarSppMonth(selectEl) {
+        const opt = selectEl.options[selectEl.selectedIndex];
+        if (!opt) {
+            return;
+        }
+        document.getElementById('form-bayar-spp').action = '/spp/bayar/' + opt.value;
+        document.getElementById('bayar-nominal-display').value = 'Rp ' + Number(opt.dataset.nominal || 0).toLocaleString('id-ID');
+    }
+
+    function openBayarModal(btn) {
+        const sppId = btn.dataset.id;
+        const namaSiswa = btn.dataset.siswa || 'Siswa';
+        const nominal = btn.dataset.nominal || 0;
+        const namaIbu = btn.dataset.ibu || '';
+        let unpaid = [];
+        try {
+            unpaid = JSON.parse(btn.dataset.unpaid || '[]');
+        } catch (e) {
+            unpaid = [];
+        }
+
         document.getElementById('bayar-modal-sub').textContent = 'Siswa: ' + namaSiswa;
-        document.getElementById('bayar-nominal-display').value = 'Rp ' + Number(nominal).toLocaleString('id-ID');
         document.getElementById('bayar-nama-pembayar').value = namaIbu || 'Orang Tua Siswa';
 
-        const form = document.getElementById('form-bayar-spp');
-        form.action = '/spp/bayar/' + sppId;
+        const select = document.getElementById('bayar-spp-select');
+        select.innerHTML = '';
+
+        if (unpaid.length > 0) {
+            unpaid.forEach(function (item) {
+                const opt = document.createElement('option');
+                opt.value = item.id;
+                opt.dataset.nominal = item.nominal;
+                opt.textContent = item.label + ' — Rp ' + Number(item.nominal).toLocaleString('id-ID');
+                if (String(item.id) === String(sppId)) {
+                    opt.selected = true;
+                }
+                select.appendChild(opt);
+            });
+            onSelectBayarSppMonth(select);
+        } else {
+            const opt = document.createElement('option');
+            opt.value = sppId;
+            opt.dataset.nominal = nominal;
+            opt.textContent = 'Tagihan Dipilih — Rp ' + Number(nominal).toLocaleString('id-ID');
+            select.appendChild(opt);
+            onSelectBayarSppMonth(select);
+        }
 
         openModal('modal-bayar-spp');
     }

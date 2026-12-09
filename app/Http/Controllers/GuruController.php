@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\TemplateExcelExport;
 use App\Imports\GuruImport;
 use App\Models\Guru;
 use App\Models\Siswa;
@@ -13,7 +14,10 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class GuruController extends Controller
 {
@@ -33,7 +37,7 @@ class GuruController extends Controller
             'user:id,foto,no_pegawai,email',
         ])
             ->where('is_active', true)
-            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
+            ->forCabang($cabangId)
             ->orderBy('nama', 'asc')
             ->get()
             ->sortBy(fn (Guru $g): string => sprintf(
@@ -190,6 +194,7 @@ class GuruController extends Controller
             'tanggal_lahir' => 'nullable|date',
             'alamat' => 'nullable|string',
             'jenjang' => 'nullable|in:TK,SD,SMP,SMA_SMK',
+            'tipe_guru' => 'nullable|in:reguler,private',
             'kualifikasi' => 'nullable|array',
             'kualifikasi.*' => 'in:TK,SD,SMP,SMA_SMK',
             'cabang_id' => 'required|string|exists:cabang,id',
@@ -206,7 +211,7 @@ class GuruController extends Controller
             "Mendaftarkan guru baru {$guru->nama} dengan kualifikasi ".implode('/', $guru->jenjang_list).'.'
         );
 
-        return back()->with('success', "Guru {$guru->nama} berhasil ditambahkan.");
+        return back()->with('success', "Guru {$guru->nama} berhasil ditambahkan (Username/NIP: {$guru->no_pegawai}).");
     }
 
     /**
@@ -223,6 +228,7 @@ class GuruController extends Controller
             'no_telp' => 'nullable|string|regex:/^[0-9]+$/|max:30',
             'alamat' => 'nullable|string',
             'jenjang' => 'nullable|in:TK,SD,SMP,SMA_SMK',
+            'tipe_guru' => 'nullable|in:reguler,private',
             'kualifikasi' => 'nullable|array',
             'kualifikasi.*' => 'in:TK,SD,SMP,SMA_SMK',
             'cabang_id' => 'nullable|string|exists:cabang,id',
@@ -247,8 +253,12 @@ class GuruController extends Controller
      */
     public function destroy(string $id, GuruService $service): RedirectResponse
     {
-        $guru = Guru::find($id);
-        $nama = $guru ? $guru->nama : $id;
+        $guru = Guru::findOrFail($id);
+        $user = Auth::user();
+        if ($user && $user->role === 'cabang' && $user->cabang_id && ! $guru->cabang()->where('cabang.id', $user->cabang_id)->exists()) {
+            abort(403, 'Akses ditolak: Anda tidak memiliki izin untuk mengakses data cabang lain.');
+        }
+        $nama = $guru->nama;
 
         $service->deleteGuru($id);
 
@@ -284,5 +294,47 @@ class GuruController extends Controller
         } catch (Exception $e) {
             return back()->with('error', 'Gagal memproses file Excel: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Reset password akun guru kembali ke tanggal lahirnya (YYYY-MM-DD).
+     */
+    public function resetPassword(string $id, GuruService $service): RedirectResponse
+    {
+        $guru = Guru::with('user')->findOrFail($id);
+        $userLogin = Auth::user();
+        if ($userLogin && $userLogin->role === 'cabang' && $userLogin->cabang_id && ! $guru->cabang()->where('cabang.id', $userLogin->cabang_id)->exists()) {
+            abort(403, 'Akses ditolak: Anda tidak memiliki izin untuk mengakses data cabang lain.');
+        }
+        $user = $guru->user ?? $service->ensureGuruAccount($guru);
+
+        $defaultPassword = $guru->tanggal_lahir
+            ? $guru->tanggal_lahir->format('Y-m-d')
+            : ($user->tanggal_lahir ? $user->tanggal_lahir->format('Y-m-d') : '1995-01-01');
+
+        $user->update([
+            'password' => Hash::make($defaultPassword),
+        ]);
+
+        AuditService::log(
+            'Reset Password Guru',
+            "Mereset password akun {$guru->nama} kembali ke tanggal lahir default."
+        );
+
+        return back()->with('success', "Password akun {$guru->nama} berhasil direset ke tanggal lahir ({$defaultPassword}).");
+    }
+
+    /**
+     * Unduh template Excel (.xlsx) untuk import data guru.
+     */
+    public function downloadTemplate(): BinaryFileResponse
+    {
+        return Excel::download(
+            new TemplateExcelExport(
+                ['nama', 'no_pegawai', 'no_telp', 'tanggal_lahir', 'alamat', 'kualifikasi', 'tipe_guru'],
+                [['Rina Novitasari, S.Pd.', 'NIP-3105', '081234567890', '1995-05-15', 'Jl. Mawar No. 10, Sidoarjo', 'SD,SMP', 'reguler']]
+            ),
+            'template-import-guru.xlsx'
+        );
     }
 }

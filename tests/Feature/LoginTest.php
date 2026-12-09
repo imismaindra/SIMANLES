@@ -6,6 +6,7 @@ use App\Models\Guru;
 use App\Models\User;
 use App\Services\GuruService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
@@ -46,6 +47,8 @@ class LoginTest extends TestCase
 
     public function test_all_seeded_gurus_can_login_via_email_nip_name_phone_and_alt_date(): void
     {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
         $gurus = Guru::all();
         $this->assertGreaterThan(1, $gurus->count());
 

@@ -513,6 +513,7 @@
 
 <script>
     let currentTipe = '{{ $activeQr->tipe ?? 'auto' }}';
+    let qrAutoRotate = {{ ($qrAutoRotate ?? true) ? 'true' : 'false' }};
     const initialExpires = new Date('{{ $activeQr?->expires_at?->toIso8601String() }}');
     const nowMs = new Date();
     let initialRemaining = Math.max(1, Math.round((initialExpires - nowMs) / 1000));
@@ -524,6 +525,10 @@
 
     function startTimer(initialSeconds = null) {
         clearInterval(timerInterval);
+        if (!qrAutoRotate) {
+            updateCountdownDisplay();
+            return;
+        }
         countdownSec = (initialSeconds !== null) ? initialSeconds : 60;
         updateCountdownDisplay();
 
@@ -538,7 +543,7 @@
     }
 
     function updateCountdownDisplay() {
-        const text = Math.max(0, countdownSec) + ' detik';
+        const text = qrAutoRotate ? (Math.max(0, countdownSec) + ' detik') : 'Statis (Tetap)';
         const el = document.getElementById('qr-countdown');
         const kioskEl = document.getElementById('kiosk-countdown');
         if (el) el.textContent = text;
@@ -775,6 +780,12 @@
         }
     }
 
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, function (ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+
     function renderAttendanceTable(list) {
         const tbody = document.getElementById('attendance-tbody');
         document.getElementById('log-count-text').textContent = `${list.length} Guru Sudah Tercatat Hari Ini`;
@@ -793,11 +804,11 @@
         let html = '';
         list.forEach((abs, idx) => {
             const datangHtml = abs.jam_datang 
-                ? `<span class="inline-flex items-center gap-1 font-mono font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded num-tabular">${abs.jam_datang} WIB</span>` 
+                ? `<span class="inline-flex items-center gap-1 font-mono font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded num-tabular">${escapeHtml(abs.jam_datang)} WIB</span>` 
                 : `<span class="text-slate-400 italic">-</span>`;
 
             const pulangHtml = abs.jam_pulang 
-                ? `<span class="inline-flex items-center gap-1 font-mono font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded num-tabular">${abs.jam_pulang} WIB</span>` 
+                ? `<span class="inline-flex items-center gap-1 font-mono font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded num-tabular">${escapeHtml(abs.jam_pulang)} WIB</span>` 
                 : `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-800 border border-blue-200">Sedang Mengajar</span>`;
 
             let durasiHtml = `<span class="text-slate-400 text-xs">-</span>`;
@@ -809,22 +820,33 @@
 
             let statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">Selesai Mengajar</span>`;
             if (abs.raw_status && abs.raw_status !== 'hadir') {
-                statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">${abs.status}</span>`;
+                statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">${escapeHtml(abs.status)}</span>`;
             } else if (!abs.jam_pulang && abs.jam_datang) {
                 statusBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span> Sedang Mengajar</span>`;
             }
 
-            const metodeBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded ${abs.metode === 'manual' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">${(abs.metode || 'QR').toUpperCase()}</span>`;
+            const metodeBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded ${abs.metode === 'manual' ? 'bg-amber-100 text-amber-800' : (abs.metode === 'private_gps' ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-700')}">${escapeHtml((abs.metode === 'private_gps' ? 'PRIVATE GPS' : (abs.metode || 'QR')).toUpperCase())}</span>`;
 
-            const ketHtml = abs.keterangan ? `<div class="text-[10px] text-amber-700 italic mt-0.5">${abs.keterangan}</div>` : '';
+            const ketHtml = abs.keterangan ? `<div class="text-[10px] text-amber-700 italic mt-0.5">${escapeHtml(abs.keterangan)}</div>` : '';
+            const gpsLinks = [];
+            if (abs.lokasi_mulai) {
+                gpsLinks.push(`<a href="https://maps.google.com/?q=${encodeURIComponent(abs.lokasi_mulai)}" target="_blank" rel="noopener" class="text-violet-700 hover:underline">Lokasi Mulai</a>`);
+            }
+            if (abs.lokasi_selesai) {
+                gpsLinks.push(`<a href="https://maps.google.com/?q=${encodeURIComponent(abs.lokasi_selesai)}" target="_blank" rel="noopener" class="text-emerald-700 hover:underline">Lokasi Selesai</a>`);
+            } else if (abs.lokasi_terakhir && abs.lokasi_terakhir !== abs.lokasi_mulai) {
+                gpsLinks.push(`<a href="https://maps.google.com/?q=${encodeURIComponent(abs.lokasi_terakhir)}" target="_blank" rel="noopener" class="text-blue-700 hover:underline">Lokasi Terakhir</a>`);
+            }
+            const gpsHtml = gpsLinks.length ? `<div class="text-[10px] font-semibold mt-0.5 flex items-center gap-2">${gpsLinks.join(' · ')}</div>` : '';
 
             html += `
                 <tr class="hover:bg-slate-50/80 transition-colors">
                     <td class="py-3 px-4 text-center text-xs text-slate-400 num-tabular">${idx + 1}</td>
                     <td class="py-3 px-4">
-                        <div class="font-bold text-slate-900">${abs.guru_nama}</div>
-                        <div class="text-[10px] text-slate-400 font-mono">${abs.no_pegawai}</div>
+                        <div class="font-bold text-slate-900">${escapeHtml(abs.guru_nama)}</div>
+                        <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(abs.no_pegawai)}</div>
                         ${ketHtml}
+                        ${gpsHtml}
                     </td>
                     <td class="py-3 px-4">${datangHtml}</td>
                     <td class="py-3 px-4">${pulangHtml}</td>

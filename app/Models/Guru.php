@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Services\CabangContextService;
+use App\Services\PresensiService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -25,9 +28,21 @@ class Guru extends Model
         'tanggal_lahir',
         'alamat',
         'jenjang',
+        'tipe_guru',
         'foto',
         'is_active',
     ];
+
+    protected static function booted(): void
+    {
+        $invalidate = function (): void {
+            CabangContextService::clearCache();
+            PresensiService::clearTargetCache();
+        };
+
+        static::saved($invalidate);
+        static::deleted($invalidate);
+    }
 
     protected ?User $resolvedFallbackUser = null;
 
@@ -49,6 +64,24 @@ class Guru extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function isPrivate(): bool
+    {
+        return ($this->tipe_guru ?? 'reguler') === 'private';
+    }
+
+    /**
+     * Filter guru yang terdaftar pada cabang tertentu melalui pivot guru_cabang.
+     */
+    public function scopeForCabang(Builder $query, string $cabangId): Builder
+    {
+        return $query->whereExists(function ($sub) use ($cabangId): void {
+            $sub->selectRaw('1')
+                ->from('guru_cabang')
+                ->whereColumn('guru_cabang.guru_id', 'guru.id')
+                ->where('guru_cabang.cabang_id', $cabangId);
+        });
     }
 
     /**

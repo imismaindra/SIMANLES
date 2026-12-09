@@ -213,7 +213,7 @@ flowchart TD
 | **Backend Framework** | Laravel 13 (PHP 8.3+) | Routing, MVC, Eloquent ORM, Middleware RBAC |
 | **Reaktivitas UI** | Livewire 4 + Alpine.js | Komponen reaktif real-time tanpa SPA overload |
 | **Frontend Styling** | Tailwind CSS + Vite | Desain antarmuka responsif (desktop kiosk & mobile phone) |
-| **Basis Data** | SQLite (Dev/Testing) & MySQL 8.x (Prod) | Relasional ACID-compliant |
+| **Basis Data** | MySQL 8.x (Dev/Testing/Prod) | Relasional ACID-compliant |
 | **Library QR Code** | `simplesoftwareio/simple-qrcode` | Generator QR Code time-based dinamis |
 | **PDF & Kwitansi** | `barryvdh/laravel-dompdf` | Engine rendering slip kwitansi resmi |
 | **Visualisasi / Chart** | `arielmejiadev/larapex-charts` | Grafik tren keuangan & kehadiran di dashboard |
@@ -244,7 +244,7 @@ settings        → Parameter global sistem (biaya pendaftaran, nama instansi)
 
 ## Prasyarat Sistem
 
-- **PHP** >= 8.3 dengan ekstensi: `pdo`, `mbstring`, `openssl`, `xml`, `ctype`, `json`, `sqlite3` / `pdo_mysql`, `gd` (untuk QR code)
+- **PHP** >= 8.3 dengan ekstensi: `pdo`, `mbstring`, `openssl`, `xml`, `ctype`, `json`, `pdo_mysql`, `gd` (untuk QR code)
 - **Composer** >= 2.2
 - **Node.js** >= 18.x & npm
 - **Web Server:** Nginx / Apache / `php artisan serve`

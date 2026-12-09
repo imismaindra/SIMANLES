@@ -194,6 +194,49 @@
         </div>
     </div>
 
+    <!-- Section Terpisah: Kontrol Mode QR Presensi Per Cabang -->
+    <section id="kontrol-qr-cabang" class="scroll-mt-20 bg-white border border-slate-200/90 rounded-xl p-3.5 sm:p-4 shadow-2xs space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+            <div>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900">Kontrol QR Code Presensi Per Cabang</h2>
+                <p class="text-xs text-slate-500">Atur apakah QR Code di tiap cabang berubah otomatis atau statis (tetap).</p>
+            </div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-900 border border-blue-200 shrink-0">
+                {{ $cabangReports->where('qr_auto_rotate', true)->count() }}/{{ $cabangReports->count() }} Cabang Otomatis
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            @foreach($cabangReports as $cab)
+                @php $isAuto = (bool) ($cab['qr_auto_rotate'] ?? true); @endphp
+                <div class="p-3 rounded-xl border transition-colors flex items-center justify-between gap-3 {{ $isAuto ? 'bg-emerald-50/40 border-emerald-200/80' : 'bg-slate-50 border-slate-200/90' }}">
+                    <div class="min-w-0">
+                        <p class="font-bold text-xs sm:text-sm text-slate-900 truncate">{{ $cab['nama'] }}</p>
+                        <p class="text-[11px] text-slate-500 font-mono mt-0.5">
+                            {{ $cab['kode'] }} ·
+                            <span class="font-sans font-semibold {{ $isAuto ? 'text-emerald-700' : 'text-slate-600' }}">
+                                {{ $isAuto ? 'Berubah Otomatis' : 'Statis (Tetap)' }}
+                            </span>
+                        </p>
+                    </div>
+
+                    <form method="POST" action="{{ route('admin.cabang.toggle-qr', $cab['id']) }}" class="shrink-0">
+                        @csrf
+                        <input type="hidden" name="anchor" value="kontrol-qr-cabang">
+                        <button type="submit"
+                            title="{{ $isAuto ? 'Klik untuk ubah ke QR Statis (Tetap)' : 'Klik untuk aktifkan QR Otomatis Berubah' }}"
+                            class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition-colors cursor-pointer {{ $isAuto ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100' }}">
+                            <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors {{ $isAuto ? 'bg-emerald-500' : 'bg-slate-400' }}">
+                                <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform {{ $isAuto ? 'translate-x-3.5' : 'translate-x-0.5' }}"></span>
+                            </span>
+                            <span>{{ $isAuto ? 'ON' : 'OFF' }}</span>
+                        </button>
+                    </form>
+                </div>
+            @endforeach
+        </div>
+    </section>
+
     <!-- Tabel Komparasi Seluruh Cabang (Konsolidasi Report Table) -->
     <div class="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
         <div class="p-4 sm:p-5 border-b border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

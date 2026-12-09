@@ -15,12 +15,22 @@ use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Exception;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PresensiService
 {
     private const AUTO_CHECKOUT_COOLDOWN_SECONDS = 300;
+
+    private const TARGET_VERSION_KEY = 'simanles:presensi:targets:ver';
+
+    public static function clearTargetCache(): void
+    {
+        $next = ((int) Cache::get(self::TARGET_VERSION_KEY, 1)) + 1;
+        Cache::put(self::TARGET_VERSION_KEY, $next, 86400);
+    }
 
     /**
      * Generate token QR dinamis (default 60 detik) untuk sesi auto, datang, atau pulang.
@@ -30,6 +40,7 @@ class PresensiService
     {
         return DB::transaction(function () use ($cabangId, $tipe, $durationSeconds) {
             $duration = max(10, $durationSeconds);
+            $autoRotate = (bool) (Cabang::where('id', $cabangId)->value('qr_auto_rotate') ?? true);
 
             // Bersihkan token kedaluwarsa yang sudah lewat lebih dari 10 menit
             QrToken::where('expires_at', '<', Carbon::now()->subMinutes(10))->delete();
@@ -46,7 +57,9 @@ class PresensiService
                 'token' => $tokenString,
                 'cabang_id' => $cabangId,
                 'tipe' => $tipe,
-                'expires_at' => Carbon::now()->addSeconds($duration),
+                'expires_at' => $autoRotate
+                    ? Carbon::now()->addSeconds($duration)
+                    : Carbon::now()->addYears(5),
             ]);
         });
     }
@@ -305,6 +318,7 @@ class PresensiService
     /**
      * Hitung ringkasan statistik kehadiran hari ini untuk suatu cabang dengan sinkronisasi Jadwal.
      *
+     * @param  Collection<int, Absensi>|null  $preloadedTodayAbsensi
      * @return array{
      *     totalGuruBertugas: int,
      *     totalGuruCabang: int,
@@ -318,7 +332,7 @@ class PresensiService
      *     hariIni: string
      * }
      */
-    public function getHariIniSummary(string $cabangId): array
+    public function getHariIniSummary(string $cabangId, ?Collection $preloadedTodayAbsensi = null): array
     {
         $today = Carbon::today()->toDateString();
         $tomorrow = Carbon::tomorrow()->toDateString();
@@ -334,35 +348,55 @@ class PresensiService
         ];
         $todayHari = $dayMap[Carbon::today()->dayOfWeekIso] ?? 'Senin';
 
-        // 1. Guru yang memiliki jadwal mengajar di cabang ini pada hari ini
-        $totalGuruTerjadwal = (int) Jadwal::where('cabang_id', $cabangId)
-            ->where('hari', $todayHari)
-            ->distinct()
-            ->count('guru_id');
+        $version = (int) Cache::get(self::TARGET_VERSION_KEY, 1);
+        $targetCacheKey = "simanles:presensi:targets:v{$version}:{$cabangId}:{$todayHari}";
 
-        // 2. Total seluruh guru aktif yang teralokasi di cabang ini
-        $totalGuruCabang = Guru::where('is_active', true)
-            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
-            ->count();
+        $targets = Cache::remember($targetCacheKey, 60, function () use ($cabangId, $todayHari): array {
+            // 1. Guru yang memiliki jadwal mengajar di cabang ini pada hari ini
+            $totalGuruTerjadwal = (int) Jadwal::where('cabang_id', $cabangId)
+                ->where('hari', $todayHari)
+                ->distinct()
+                ->count('guru_id');
+
+            // 2. Total seluruh guru aktif yang teralokasi di cabang ini
+            $totalGuruCabang = Guru::where('is_active', true)
+                ->forCabang($cabangId)
+                ->count();
+
+            return [
+                'totalGuruTerjadwal' => $totalGuruTerjadwal,
+                'totalGuruCabang' => $totalGuruCabang,
+            ];
+        });
+
+        $totalGuruTerjadwal = (int) $targets['totalGuruTerjadwal'];
+        $totalGuruCabang = (int) $targets['totalGuruCabang'];
 
         // Jika ada jadwal terdaftar hari ini, gunakan total jadwal sebagai acuan target hadir
         // Jika belum ada jadwal yang disetting sama sekali, fallback ke total guru cabang
         $totalGuruBertugas = $totalGuruTerjadwal > 0 ? $totalGuruTerjadwal : $totalGuruCabang;
 
-        $absensiAgg = Absensi::where('cabang_id', $cabangId)
-            ->where('tanggal', '>=', $today)
-            ->where('tanggal', '<', $tomorrow)
-            ->selectRaw("
-                COUNT(jam_datang) as sudah_datang,
-                COUNT(jam_pulang) as sudah_pulang,
-                COALESCE(SUM(CASE WHEN status IN ('izin', 'sakit', 'alpa') THEN 1 ELSE 0 END), 0) as izin_sakit
-            ")
-            ->first();
+        if ($preloadedTodayAbsensi !== null) {
+            $sudahDatang = $preloadedTodayAbsensi->filter(fn (Absensi $a): bool => $a->jam_datang !== null)->count();
+            $sudahPulang = $preloadedTodayAbsensi->filter(fn (Absensi $a): bool => $a->jam_pulang !== null)->count();
+            $izinSakit = $preloadedTodayAbsensi->filter(fn (Absensi $a): bool => in_array($a->status, ['izin', 'sakit', 'alpa'], true))->count();
+        } else {
+            $absensiAgg = Absensi::where('cabang_id', $cabangId)
+                ->where('tanggal', '>=', $today)
+                ->where('tanggal', '<', $tomorrow)
+                ->selectRaw("
+                    COUNT(jam_datang) as sudah_datang,
+                    COUNT(jam_pulang) as sudah_pulang,
+                    COALESCE(SUM(CASE WHEN status IN ('izin', 'sakit', 'alpa') THEN 1 ELSE 0 END), 0) as izin_sakit
+                ")
+                ->first();
 
-        $sudahDatang = (int) ($absensiAgg?->sudah_datang ?? 0);
-        $sudahPulang = (int) ($absensiAgg?->sudah_pulang ?? 0);
+            $sudahDatang = (int) ($absensiAgg?->sudah_datang ?? 0);
+            $sudahPulang = (int) ($absensiAgg?->sudah_pulang ?? 0);
+            $izinSakit = (int) ($absensiAgg?->izin_sakit ?? 0);
+        }
+
         $sedangMengajar = max(0, $sudahDatang - $sudahPulang);
-        $izinSakit = (int) ($absensiAgg?->izin_sakit ?? 0);
 
         $belumHadir = max(0, $totalGuruBertugas - $sudahDatang - $izinSakit);
         $persentaseKehadiran = $totalGuruBertugas > 0 ? round(($sudahDatang / $totalGuruBertugas) * 100, 1) : 0.0;

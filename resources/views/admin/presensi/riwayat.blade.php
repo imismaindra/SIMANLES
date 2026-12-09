@@ -152,76 +152,125 @@
     </div>
 
     @if(! $isGuru && $rekapBulananGuru->isNotEmpty())
-        <!-- Rekap Kehadiran Bulanan per Guru -->
-        <section class="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+        @php
+            $rekapByYear = $rekapBulananGuru->groupBy(fn ($r) => $r['tahun'] ?? 'Lainnya');
+            $firstMonthKey = $rekapBulananGuru->first()['month_key'];
+        @endphp
+        <!-- Rekap Kehadiran Bulanan per Guru (Scalable Dropdown per Periode) -->
+        <section class="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
                 <div>
                     <h2 class="text-sm sm:text-base font-bold text-slate-900">Rekap Kehadiran Bulanan per Guru</h2>
-                    <p class="text-xs text-slate-500">Ringkasan total kehadiran valid &amp; tidak valid tiap guru per bulan.</p>
+                    <p class="text-xs text-slate-500">Pilih bulan untuk melihat total kehadiran valid &amp; tidak valid tiap guru.</p>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <label for="rekap-bulan-select" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Periode:</label>
+                    <select id="rekap-bulan-select" onchange="switchRekapBulan(this.value)"
+                        class="py-1.5 pl-3 pr-8 text-xs font-bold rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 cursor-pointer">
+                        @foreach($rekapByYear as $tahunLabel => $monthsInYear)
+                            <optgroup label="Tahun {{ $tahunLabel }}">
+                                @foreach($monthsInYear as $rekap)
+                                    <option value="{{ $rekap['month_key'] }}" {{ $rekap['month_key'] === $firstMonthKey ? 'selected' : '' }}>
+                                        {{ $rekap['month_label'] }} ({{ $rekap['gurus']->count() }} guru)
+                                    </option>
+                                @endforeach
+                            </optgroup>
+                        @endforeach
+                    </select>
                 </div>
             </div>
 
-            <div class="space-y-3">
-                @foreach($rekapBulananGuru as $rekap)
-                    <details class="group rounded-xl border border-slate-200/80 bg-slate-50/50 overflow-hidden" @if($loop->first) open @endif>
-                        <summary class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 cursor-pointer select-none hover:bg-slate-100/70 transition-colors">
-                            <div class="flex items-center gap-2">
-                                <svg class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-90 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                                </svg>
-                                <span class="text-xs sm:text-sm font-bold text-slate-900">{{ $rekap['month_label'] }}</span>
-                                <span class="text-[11px] text-slate-500">({{ $rekap['gurus']->count() }} guru)</span>
-                            </div>
-                            <div class="flex items-center gap-1.5 text-[11px] font-bold num-tabular">
-                                <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">{{ $rekap['total_valid'] }} Valid</span>
-                                <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">{{ $rekap['total_tidak_valid'] }} Tidak Valid</span>
-                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">{{ $rekap['total_semua'] }} Total</span>
-                            </div>
-                        </summary>
-
-                        <div class="border-t border-slate-200/80 bg-white overflow-x-auto">
-                            <table class="w-full text-left border-collapse text-xs">
-                                <thead>
-                                    <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70">
-                                        <th class="py-2.5 px-3.5">Guru</th>
-                                        <th class="py-2.5 px-3 text-center">Valid</th>
-                                        <th class="py-2.5 px-3 text-center">Tidak Valid</th>
-                                        <th class="py-2.5 px-3.5 text-center">Total</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100">
-                                    @foreach($rekap['gurus'] as $row)
-                                        <tr class="hover:bg-slate-50/80 transition-colors">
-                                            <td class="py-2.5 px-3.5">
-                                                <a href="{{ route('presensi.riwayat', array_filter(['cabang_id' => request('cabang_id', $currentCabang['id']), 'guru_id' => $row['guru_id'], 'bulan' => $rekap['bulan'], 'tahun' => $rekap['tahun']])) }}"
-                                                    class="font-semibold text-slate-900 hover:text-blue-700 transition-colors">
-                                                    {{ $row['nama'] }}
-                                                </a>
-                                                @if(!empty($row['kualifikasi']))
-                                                    <span class="block text-[11px] text-slate-400">{{ $row['kualifikasi'] }}</span>
-                                                @endif
-                                            </td>
-                                            <td class="py-2.5 px-3 text-center num-tabular">
-                                                <span class="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold {{ $row['valid'] > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-400' }}">
-                                                    {{ $row['valid'] }}
-                                                </span>
-                                            </td>
-                                            <td class="py-2.5 px-3 text-center num-tabular">
-                                                <span class="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold {{ $row['tidak_valid'] > 0 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'text-slate-400' }}">
-                                                    {{ $row['tidak_valid'] }}
-                                                </span>
-                                            </td>
-                                            <td class="py-2.5 px-3.5 text-center font-bold text-slate-900 num-tabular">
-                                                {{ $row['total'] }}
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
+            @foreach($rekapBulananGuru as $rekap)
+                @php
+                    $persenValidBulan = $rekap['total_semua'] > 0
+                        ? round(($rekap['total_valid'] / $rekap['total_semua']) * 100)
+                        : 0;
+                @endphp
+                <div data-rekap-panel="{{ $rekap['month_key'] }}" class="space-y-3 {{ $loop->first ? '' : 'hidden' }}">
+                    <!-- Ringkasan Bulan Aktif -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/70 flex items-center justify-between">
+                            <span class="text-[11px] font-semibold text-emerald-800 uppercase">Valid</span>
+                            <span class="text-lg font-bold text-emerald-950 num-tabular">{{ $rekap['total_valid'] }}</span>
                         </div>
-                    </details>
-                @endforeach
-            </div>
+                        <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200/70 flex items-center justify-between">
+                            <span class="text-[11px] font-semibold text-rose-800 uppercase">Tidak Valid</span>
+                            <span class="text-lg font-bold text-rose-950 num-tabular">{{ $rekap['total_tidak_valid'] }}</span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+                            <span class="text-[11px] font-semibold text-slate-500 uppercase">Total Sesi</span>
+                            <span class="text-lg font-bold text-slate-900 num-tabular">{{ $rekap['total_semua'] }}</span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200/70 flex items-center justify-between">
+                            <span class="text-[11px] font-semibold text-blue-800 uppercase">Rasio Valid</span>
+                            <span class="text-lg font-bold text-blue-950 num-tabular">{{ $persenValidBulan }}%</span>
+                        </div>
+                    </div>
+
+                    <!-- Tabel Rekap Per Guru -->
+                    <div class="rounded-xl border border-slate-200/80 overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80">
+                                    <th class="py-2.5 px-3.5">Guru</th>
+                                    <th class="py-2.5 px-3 text-center">Valid</th>
+                                    <th class="py-2.5 px-3 text-center">Tidak Valid</th>
+                                    <th class="py-2.5 px-3 text-center">Total</th>
+                                    <th class="py-2.5 px-3.5 min-w-[130px]">Kedisiplinan</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 bg-white">
+                                @foreach($rekap['gurus'] as $row)
+                                    @php
+                                        $pctGuru = $row['total'] > 0 ? round(($row['valid'] / $row['total']) * 100) : 0;
+                                    @endphp
+                                    <tr class="hover:bg-blue-50/30 transition-colors">
+                                        <td class="py-2.5 px-3.5">
+                                            <div class="flex items-center gap-2.5">
+                                                <div class="w-7 h-7 rounded-lg bg-blue-100 text-blue-900 font-bold text-[11px] flex items-center justify-center shrink-0">
+                                                    {{ strtoupper(substr($row['nama'], 0, 2)) }}
+                                                </div>
+                                                <div class="min-w-0">
+                                                    <a href="{{ route('presensi.riwayat', array_filter(['cabang_id' => request('cabang_id', $currentCabang['id']), 'guru_id' => $row['guru_id'], 'bulan' => $rekap['bulan'], 'tahun' => $rekap['tahun']])) }}"
+                                                        class="font-semibold text-slate-900 hover:text-blue-700 transition-colors block truncate">
+                                                        {{ $row['nama'] }}
+                                                    </a>
+                                                    @if(!empty($row['kualifikasi']))
+                                                        <span class="text-[10.5px] text-slate-400">{{ $row['kualifikasi'] }}</span>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="py-2.5 px-3 text-center num-tabular">
+                                            <span class="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold {{ $row['valid'] > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-400' }}">
+                                                {{ $row['valid'] }}
+                                            </span>
+                                        </td>
+                                        <td class="py-2.5 px-3 text-center num-tabular">
+                                            <span class="inline-flex items-center justify-center min-w-7 px-2 py-0.5 rounded-md font-bold {{ $row['tidak_valid'] > 0 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'text-slate-400' }}">
+                                                {{ $row['tidak_valid'] }}
+                                            </span>
+                                        </td>
+                                        <td class="py-2.5 px-3 text-center font-bold text-slate-900 num-tabular">
+                                            {{ $row['total'] }}
+                                        </td>
+                                        <td class="py-2.5 px-3.5">
+                                            <div class="flex items-center gap-2">
+                                                <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                                                    <div class="h-full rounded-full {{ $pctGuru >= 80 ? 'bg-emerald-500' : ($pctGuru >= 50 ? 'bg-amber-500' : 'bg-rose-500') }}"
+                                                        style="width: {{ $pctGuru }}%"></div>
+                                                </div>
+                                                <span class="text-[11px] font-bold text-slate-700 num-tabular w-9 text-right">{{ $pctGuru }}%</span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endforeach
         </section>
     @endif
 
@@ -276,9 +325,12 @@
                             <!-- Center: Timeline & Duration -->
                             <div class="flex-1 min-w-0">
                                 @if(! $isGuru)
-                                    <div class="flex items-center gap-1.5 mb-1">
+                                    <div class="flex items-center gap-1.5 mb-1 flex-wrap">
                                         <span class="font-bold text-xs text-slate-900 truncate">{{ $abs->guru->nama ?? 'Guru' }}</span>
                                         <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold shrink-0">{{ $abs->cabang->nama ?? 'Cabang' }}</span>
+                                        @if($abs->metode === 'private_gps')
+                                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 border border-violet-200 font-bold shrink-0">Private GPS</span>
+                                        @endif
                                     </div>
                                 @endif
 
@@ -314,6 +366,31 @@
                                     @endif
                                 </div>
 
+                                @if($abs->metode === 'private_gps' && ($abs->lokasi_mulai || $abs->lokasi_terakhir || $abs->lokasi_selesai))
+                                    <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+                                        @if($abs->keterangan)
+                                            <span class="text-slate-600 italic">{{ $abs->keterangan }}</span>
+                                        @endif
+                                        @if($abs->lokasi_mulai)
+                                            <a href="https://maps.google.com/?q={{ urlencode($abs->lokasi_mulai) }}" target="_blank" rel="noopener"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 font-semibold transition-colors">
+                                                <span>Lokasi Mulai</span>
+                                            </a>
+                                        @endif
+                                        @if($abs->lokasi_selesai)
+                                            <a href="https://maps.google.com/?q={{ urlencode($abs->lokasi_selesai) }}" target="_blank" rel="noopener"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold transition-colors">
+                                                <span>Lokasi Selesai</span>
+                                            </a>
+                                        @elseif($abs->lokasi_terakhir && $abs->lokasi_terakhir !== $abs->lokasi_mulai)
+                                            <a href="https://maps.google.com/?q={{ urlencode($abs->lokasi_terakhir) }}" target="_blank" rel="noopener"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-semibold transition-colors">
+                                                <span>Lokasi Terakhir</span>
+                                            </a>
+                                        @endif
+                                    </div>
+                                @endif
+
                                 @if($abs->is_manual_override)
                                     <div class="text-[10.5px] text-blue-800 font-medium mt-1">
                                         Manual: {{ $abs->alasan_validasi ?: 'Diubah Admin' }}
@@ -339,17 +416,6 @@
                                     <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200" title="{{ $abs->keterangan_validitas }}">
                                         TIDAK VALID
                                     </span>
-                                @endif
-
-                                @if(! $isGuru)
-                                    <button type="button"
-                                        onclick="openValidasiModal('{{ $abs->id }}', '{{ addslashes($abs->guru->nama ?? 'Guru') }}', '{{ $abs->validitas }}', '{{ addslashes($abs->alasan_validasi ?? '') }}')"
-                                        class="p-1 rounded-lg text-slate-400 hover:text-blue-900 hover:bg-slate-100 transition-colors"
-                                        title="Ubah Status Validasi">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                        </svg>
-                                    </button>
                                 @endif
                             </div>
                         </div>
@@ -426,6 +492,12 @@
 
     @push('scripts')
     <script>
+    function switchRekapBulan(monthKey) {
+        document.querySelectorAll('[data-rekap-panel]').forEach(el => {
+            el.classList.toggle('hidden', el.getAttribute('data-rekap-panel') !== monthKey);
+        });
+    }
+
     function openValidasiModal(absensiId, guruNama, currentValiditas, alasan) {
         const modal = document.getElementById('modal-validasi');
         const form = document.getElementById('form-validasi');

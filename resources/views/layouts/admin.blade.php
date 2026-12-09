@@ -115,11 +115,18 @@
                         <span class="text-xs font-semibold">Dashboard</span>
                     </a>
                     <a href="{{ route('ortu.riwayat') }}"
-                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg {{ request()->routeIs('ortu.riwayat') ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium' }} transition-all mb-2">
+                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg {{ request()->routeIs('ortu.riwayat') ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium' }} transition-all mb-1.5">
                         <svg class="w-4 h-4 {{ request()->routeIs('ortu.riwayat') ? 'text-white' : 'text-emerald-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
-                        <span class="text-xs font-semibold">Riwayat</span>
+                        <span class="text-xs font-semibold">Riwayat Capaian Belajar</span>
+                    </a>
+                    <a href="{{ route('ortu.pembayaran') }}"
+                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg {{ request()->routeIs('ortu.pembayaran') ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium' }} transition-all mb-2">
+                        <svg class="w-4 h-4 {{ request()->routeIs('ortu.pembayaran') ? 'text-white' : 'text-amber-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                        </svg>
+                        <span class="text-xs font-semibold">Riwayat Pembayaran</span>
                     </a>
                     @elseif(! $isGuru)
                     <!-- Standalone Top Item: Dashboard -->
@@ -516,37 +523,6 @@
                             </svg>
                             <span>Keluar</span>
                         </button>
-
-                        <!-- Live QR Presensi Shortcut (Disembunyikan di mobile cabang & pusat) -->
-                        <a href="{{ route('presensi.index', ['cabang_id' => $currentCabang['id'] ?? 'cab-ponokawan']) }}"
-                            class="{{ ($isCabang || $isPusat) ? 'hidden sm:inline-flex' : 'inline-flex' }} items-center gap-1 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-300 border border-blue-200/70 dark:border-blue-900 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
-                            title="Buka Layar QR Code Presensi Cabang">
-                            <svg class="w-3.5 h-3.5 text-blue-900 dark:text-blue-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M3 7V5a2 2 0 0 1 2-2h2" />
-                                <path d="M17 3h2a2 2 0 0 1 2 2v2" />
-                                <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
-                                <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
-                                <rect x="7" y="7" width="3" height="3" rx="0.5" />
-                                <rect x="14" y="7" width="3" height="3" rx="0.5" />
-                                <rect x="7" y="14" width="3" height="3" rx="0.5" />
-                                <path d="M14 14h.01" />
-                                <path d="M17 14v3" />
-                                <path d="M14 17h3" />
-                            </svg>
-                            <span class="hidden sm:inline">Layar QR</span>
-                        </a>
-
-                        <!-- Primary Action: + Pendaftaran Siswa Baru (Disembunyikan di mobile cabang & pusat) -->
-                        <button type="button" onclick="openModal('modal-pendaftaran')"
-                            class="{{ ($isCabang || $isPusat) ? 'hidden sm:inline-flex' : 'inline-flex' }} items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold active:bg-blue-950 transition-all shadow-xs">
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                <line x1="12" y1="5" x2="12" y2="19" />
-                                <line x1="5" y1="12" x2="19" y2="12" />
-                            </svg>
-                            <span class="hidden xs:inline sm:inline">Daftar Siswa</span>
-                            <span class="xs:hidden sm:hidden">+ Siswa</span>
-                        </button>
                     @endif
                 </div>
             </header>
@@ -650,18 +626,25 @@
         <div class="flex items-center justify-around max-w-md mx-auto">
             @if($isOrtu)
             <a href="{{ route('ortu.dashboard') }}"
-                class="flex flex-col items-center justify-center py-1.5 px-6 {{ request()->routeIs('ortu.dashboard') ? 'text-blue-900 font-bold' : 'text-slate-500 font-medium' }} text-[10px]">
+                class="flex flex-col items-center justify-center py-1.5 px-2 text-center {{ request()->routeIs('ortu.dashboard') ? 'text-blue-900 font-bold' : 'text-slate-500 font-medium' }} text-[10px]">
                 <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                 </svg>
                 <span>Dashboard</span>
             </a>
             <a href="{{ route('ortu.riwayat') }}"
-                class="flex flex-col items-center justify-center py-1.5 px-6 {{ request()->routeIs('ortu.riwayat') ? 'text-blue-900 font-bold' : 'text-slate-500 font-medium' }} text-[10px]">
+                class="flex flex-col items-center justify-center py-1.5 px-2 text-center {{ request()->routeIs('ortu.riwayat') ? 'text-blue-900 font-bold' : 'text-slate-500 font-medium' }} text-[10px]">
                 <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <span>Riwayat</span>
+                <span>Capaian</span>
+            </a>
+            <a href="{{ route('ortu.pembayaran') }}"
+                class="flex flex-col items-center justify-center py-1.5 px-2 text-center {{ request()->routeIs('ortu.pembayaran') ? 'text-blue-900 font-bold' : 'text-slate-500 font-medium' }} text-[10px]">
+                <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+                <span>Pembayaran</span>
             </a>
             @elseif($isGuru)
             <!-- 1. Jadwal Mengajar (Kiri) -->

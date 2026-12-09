@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Absensi;
+use App\Models\Cabang;
 use App\Models\Guru;
 use App\Models\QrToken;
 use App\Services\CabangContextService;
@@ -58,7 +59,7 @@ class PresensiController extends Controller
         $guruCabang = Guru::query()
             ->select(['id', 'nama', 'no_pegawai', 'jenjang'])
             ->where('is_active', true)
-            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
+            ->forCabang($cabangId)
             ->orderBy('nama', 'asc')
             ->get();
 
@@ -87,8 +88,7 @@ class PresensiController extends Controller
             $nextTgl = Carbon::parse($targetTgl)->addDay()->toDateString();
             $riwayatQuery->where('tanggal', '>=', $targetTgl)->where('tanggal', '<', $nextTgl);
         } else {
-            $riwayatQuery->where('tanggal', '<', $today)
-                ->orderBy('tanggal', 'desc');
+            $riwayatQuery->where('tanggal', '<', $today);
         }
 
         $riwayatAbsensi = $riwayatQuery->orderBy('tanggal', 'desc')
@@ -96,8 +96,8 @@ class PresensiController extends Controller
             ->take(30)
             ->get();
 
-        // Statistik Kehadiran Terintegrasi Jadwal
-        $summary = $presensiService->getHariIniSummary($cabangId);
+        // Statistik Kehadiran Terintegrasi Jadwal (hitung dari data hari ini yang sudah dimuat)
+        $summary = $presensiService->getHariIniSummary($cabangId, $absensiHariIni);
         $totalGuruBertugas = $summary['totalGuruBertugas'];
         $totalGuruCabang = $summary['totalGuruCabang'];
         $totalGuruTerjadwal = $summary['totalGuruTerjadwal'];
@@ -108,9 +108,11 @@ class PresensiController extends Controller
         $belumHadir = $summary['belumHadir'];
         $persentaseKehadiran = $summary['persentaseKehadiran'];
         $currentCabang = $context['currentCabang'];
+        $qrAutoRotate = (bool) ($currentCabang['qr_auto_rotate'] ?? true);
 
         return view('admin.presensi.index', compact(
             'activeQr',
+            'qrAutoRotate',
             'qrSvg',
             'scanUrl',
             'guruCabang',
@@ -145,7 +147,7 @@ class PresensiController extends Controller
         $guruList = Guru::query()
             ->select(['id', 'nama', 'no_pegawai', 'jenjang'])
             ->where('is_active', true)
-            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
+            ->forCabang($cabangId)
             ->orderBy('nama', 'asc')
             ->get();
 
@@ -160,6 +162,9 @@ class PresensiController extends Controller
 
         // Ambil riwayat presensi mandiri guru yang sedang login (UC-08 / UC-09)
         $riwayatPresensi = collect();
+        $activePrivateSession = null;
+        $privateStudents = collect();
+
         if ($loggedGuru) {
             $riwayatPresensi = Absensi::with('cabang')
                 ->where('guru_id', $loggedGuru->id)
@@ -167,11 +172,33 @@ class PresensiController extends Controller
                 ->orderBy('jam_datang', 'desc')
                 ->take(15)
                 ->get();
+
+            if ($loggedGuru->isPrivate()) {
+                $activePrivateSession = Absensi::where('guru_id', $loggedGuru->id)
+                    ->where('metode', 'private_gps')
+                    ->whereNull('jam_pulang')
+                    ->latest('jam_datang')
+                    ->first();
+
+                $privateStudents = $loggedGuru->siswa()
+                    ->where('status', 'aktif')
+                    ->orderBy('nama', 'asc')
+                    ->get(['id', 'nama', 'jenjang', 'kelas']);
+            }
         }
 
         $currentCabang = $context['currentCabang'];
 
-        return view('admin.presensi.scan', compact('token', 'guruList', 'currentCabang', 'context', 'loggedGuru', 'riwayatPresensi'));
+        return view('admin.presensi.scan', compact(
+            'token',
+            'guruList',
+            'currentCabang',
+            'context',
+            'loggedGuru',
+            'riwayatPresensi',
+            'activePrivateSession',
+            'privateStudents'
+        ));
     }
 
     /**
@@ -184,14 +211,14 @@ class PresensiController extends Controller
         $today = Carbon::today()->toDateString();
         $tomorrow = Carbon::tomorrow()->toDateString();
 
-        $summary = $service->getHariIniSummary($cabangId);
-
         $absensiHariIniModels = Absensi::with('guru:id,nama,no_pegawai')
             ->where('cabang_id', $cabangId)
             ->where('tanggal', '>=', $today)
             ->where('tanggal', '<', $tomorrow)
             ->orderBy('jam_datang', 'desc')
             ->get();
+
+        $summary = $service->getHariIniSummary($cabangId, $absensiHariIniModels);
 
         $absensiHariIni = $absensiHariIniModels->map(function ($item) {
             $diffMinutes = null;
@@ -220,6 +247,9 @@ class PresensiController extends Controller
                 'keterangan_validitas' => $item->keterangan_validitas,
                 'raw_status' => $item->status ?? 'hadir',
                 'metode' => $item->metode ?? 'qr',
+                'lokasi_mulai' => $item->lokasi_mulai,
+                'lokasi_terakhir' => $item->lokasi_terakhir,
+                'lokasi_selesai' => $item->lokasi_selesai,
                 'keterangan' => $item->keterangan,
             ];
         });
@@ -317,6 +347,7 @@ class PresensiController extends Controller
         ]);
 
         $absensi = Absensi::findOrFail($id);
+        $this->assertCabangAccess($absensi->cabang_id);
         $absensi->update([
             'status_validasi' => $validated['status_validasi'],
             'is_manual_override' => true,
@@ -337,10 +368,13 @@ class PresensiController extends Controller
             'duration' => 'nullable|integer|min:10|max:180',
         ]);
 
+        $this->assertCabangAccess($validated['cabang_id']);
+
         $tipe = $validated['tipe'] ?? 'auto';
         $duration = (int) ($validated['duration'] ?? 60);
 
         $qr = $service->generateQrToken($validated['cabang_id'], $tipe, $duration);
+        $qrAutoRotate = (bool) (Cabang::where('id', $validated['cabang_id'])->value('qr_auto_rotate') ?? true);
         $scanUrl = route('presensi.scanner', ['token' => $qr->token, 'cabang_id' => $qr->cabang_id]);
         $qrSvg = $this->renderQrSvg($scanUrl, 240);
 
@@ -349,8 +383,9 @@ class PresensiController extends Controller
             'data' => [
                 'token' => $qr->token,
                 'tipe' => $qr->tipe,
+                'qr_auto_rotate' => $qrAutoRotate,
                 'expires_at' => $qr->expires_at->toIso8601String(),
-                'expires_in_seconds' => $duration,
+                'expires_in_seconds' => $qrAutoRotate ? $duration : 0,
                 'qr_svg' => $qrSvg,
                 'scan_url' => $scanUrl,
             ],
@@ -421,89 +456,119 @@ class PresensiController extends Controller
         $isGuru = $user?->role === 'guru';
         $loggedGuru = $isGuru ? $user?->resolveGuru() : null;
 
-        $query = Absensi::with(['guru', 'cabang']);
+        $baseQuery = Absensi::query();
 
         if ($isGuru && $loggedGuru) {
-            $query->where('guru_id', $loggedGuru->id);
+            $baseQuery->where('absensi.guru_id', $loggedGuru->id);
         } else {
             if ($request->filled('cabang_id')) {
-                $query->where('cabang_id', $request->query('cabang_id'));
+                $baseQuery->where('absensi.cabang_id', $request->query('cabang_id'));
             } elseif ($context['viewRole'] !== 'pusat') {
-                $query->where('cabang_id', $cabangId);
+                $baseQuery->where('absensi.cabang_id', $cabangId);
             }
 
             if ($request->filled('guru_id')) {
-                $query->where('guru_id', $request->query('guru_id'));
+                $baseQuery->where('absensi.guru_id', $request->query('guru_id'));
             }
         }
 
         if ($request->filled('bulan') && $request->filled('tahun')) {
             $start = Carbon::create((int) $request->query('tahun'), (int) $request->query('bulan'), 1)->startOfMonth();
             $nextStart = (clone $start)->addMonth();
-            $query->where('tanggal', '>=', $start->toDateString())
-                ->where('tanggal', '<', $nextStart->toDateString());
+            $baseQuery->where('absensi.tanggal', '>=', $start->toDateString())
+                ->where('absensi.tanggal', '<', $nextStart->toDateString());
         } else {
             if ($request->filled('bulan')) {
-                $query->whereMonth('tanggal', $request->query('bulan'));
+                $baseQuery->whereMonth('absensi.tanggal', $request->query('bulan'));
             }
             if ($request->filled('tahun')) {
-                $query->where('tanggal', '>=', ((int) $request->query('tahun')).'-01-01')
-                    ->where('tanggal', '<', ((int) $request->query('tahun') + 1).'-01-01');
+                $baseQuery->where('absensi.tanggal', '>=', ((int) $request->query('tahun')).'-01-01')
+                    ->where('absensi.tanggal', '<', ((int) $request->query('tahun') + 1).'-01-01');
             }
         }
 
-        $riwayatPresensi = (clone $query)->orderBy('tanggal', 'desc')
-            ->orderBy('jam_datang', 'desc')
+        $riwayatPresensi = (clone $baseQuery)
+            ->with(['guru:id,nama,no_pegawai,jenjang,tipe_guru', 'cabang:id,nama,kode'])
+            ->orderBy('absensi.tanggal', 'desc')
+            ->orderBy('absensi.jam_datang', 'desc')
             ->paginate(25)
             ->withQueryString();
 
-        $statAgg = (clone $query)->selectRaw('
-            COUNT(*) as total_hadir,
-            COALESCE(SUM(CASE WHEN jam_pulang IS NOT NULL THEN 1 ELSE 0 END), 0) as total_selesai,
-            COALESCE(SUM(CASE WHEN jam_datang IS NOT NULL AND jam_pulang IS NULL THEN 1 ELSE 0 END), 0) as total_aktif_mengajar
-        ')->first();
+        $statAgg = (clone $baseQuery)
+            ->toBase()
+            ->selectRaw('
+                COUNT(*) as total_hadir,
+                COALESCE(SUM(CASE WHEN absensi.jam_pulang IS NOT NULL THEN 1 ELSE 0 END), 0) as total_selesai,
+                COALESCE(SUM(CASE WHEN absensi.jam_datang IS NOT NULL AND absensi.jam_pulang IS NULL THEN 1 ELSE 0 END), 0) as total_aktif_mengajar,
+                AVG(CASE WHEN absensi.jam_datang IS NOT NULL AND absensi.jam_pulang IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, absensi.jam_datang, absensi.jam_pulang) END) as avg_durasi
+            ')
+            ->first();
 
         $totalHadir = (int) ($statAgg?->total_hadir ?? 0);
         $totalSelesai = (int) ($statAgg?->total_selesai ?? 0);
         $totalAktifMengajar = (int) ($statAgg?->total_aktif_mengajar ?? 0);
+        $avgDurasi = (int) round((float) ($statAgg?->avg_durasi ?? 0));
 
-        $daftarGuru = Guru::query()
-            ->select(['id', 'nama', 'no_pegawai', 'jenjang'])
-            ->where('is_active', true)
-            ->whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabangId))
-            ->orderBy('nama', 'asc')
-            ->get();
+        $daftarGuru = ! $isGuru
+            ? Guru::query()
+                ->select(['id', 'nama', 'no_pegawai', 'jenjang'])
+                ->where('is_active', true)
+                ->forCabang($cabangId)
+                ->orderBy('nama', 'asc')
+                ->get()
+            : collect();
 
         $rekapBulananGuru = collect();
-        $durasiSource = collect();
 
         if (! $isGuru) {
-            $rekapRows = (clone $query)
-                ->select(['id', 'guru_id', 'tanggal', 'jam_datang', 'jam_pulang', 'status_validasi', 'is_manual_override'])
-                ->with('guru:id,nama,jenjang')
+            $manualOverrideSql = "(absensi.is_manual_override = 1 AND absensi.status_validasi IS NOT NULL AND absensi.status_validasi <> '')";
+            $validCaseSql = "({$manualOverrideSql} AND absensi.status_validasi = 'valid')
+                OR (NOT {$manualOverrideSql} AND absensi.jam_datang IS NOT NULL AND (
+                    (absensi.metode = 'private_gps' AND absensi.jam_pulang IS NOT NULL AND absensi.lokasi_mulai IS NOT NULL AND absensi.lokasi_mulai <> '')
+                    OR (COALESCE(absensi.metode, '') <> 'private_gps' AND absensi.jam_pulang IS NOT NULL AND TIME(absensi.jam_datang) <= '18:00:59' AND TIME(absensi.jam_pulang) >= '20:00:00')
+                ))";
+            $tidakValidCaseSql = "({$manualOverrideSql} AND absensi.status_validasi = 'tidak_valid')
+                OR (NOT {$manualOverrideSql} AND (
+                    absensi.jam_datang IS NULL
+                    OR (absensi.metode = 'private_gps' AND absensi.jam_pulang IS NOT NULL AND (absensi.lokasi_mulai IS NULL OR absensi.lokasi_mulai = ''))
+                    OR (COALESCE(absensi.metode, '') <> 'private_gps' AND (
+                        (absensi.jam_pulang IS NULL AND TIME(absensi.jam_datang) > '18:00:59')
+                        OR (absensi.jam_pulang IS NOT NULL AND (TIME(absensi.jam_datang) > '18:00:59' OR TIME(absensi.jam_pulang) < '20:00:00'))
+                    ))
+                ))";
+
+            $rekapRows = (clone $baseQuery)
+                ->toBase()
+                ->leftJoin('guru', 'guru.id', '=', 'absensi.guru_id')
+                ->selectRaw("
+                    COALESCE(DATE_FORMAT(absensi.tanggal, '%Y-%m'), 'lainnya') as month_key,
+                    absensi.guru_id,
+                    COALESCE(guru.nama, 'Guru') as guru_nama,
+                    guru.jenjang as guru_jenjang,
+                    COALESCE(SUM(CASE WHEN {$validCaseSql} THEN 1 ELSE 0 END), 0) as valid_count,
+                    COALESCE(SUM(CASE WHEN {$tidakValidCaseSql} THEN 1 ELSE 0 END), 0) as tidak_valid_count,
+                    COUNT(*) as total_count
+                ")
+                ->groupByRaw("COALESCE(DATE_FORMAT(absensi.tanggal, '%Y-%m'), 'lainnya'), absensi.guru_id, guru.nama, guru.jenjang")
                 ->get();
 
-            $durasiSource = $rekapRows->filter(fn ($log) => $log->jam_datang && $log->jam_pulang);
-
             $rekapBulananGuru = $rekapRows
-                ->groupBy(fn ($item) => $item->tanggal ? $item->tanggal->format('Y-m') : 'lainnya')
+                ->groupBy('month_key')
                 ->sortKeysDesc()
                 ->map(function ($monthItems, $monthKey) {
-                    $firstDate = $monthItems->first()?->tanggal;
-                    $gurus = $monthItems
-                        ->groupBy('guru_id')
-                        ->map(function ($guruItems) {
-                            $guru = $guruItems->first()?->guru;
+                    $firstDate = ($monthKey !== 'lainnya')
+                        ? Carbon::createFromFormat('!Y-m', $monthKey)
+                        : null;
 
-                            return [
-                                'guru_id' => $guruItems->first()?->guru_id,
-                                'nama' => $guru?->nama ?? 'Guru',
-                                'kualifikasi' => $guru?->jenjang,
-                                'valid' => $guruItems->where('validitas', 'valid')->count(),
-                                'tidak_valid' => $guruItems->where('validitas', 'tidak_valid')->count(),
-                                'total' => $guruItems->count(),
-                            ];
-                        })
+                    $gurus = $monthItems
+                        ->map(fn ($row) => [
+                            'guru_id' => $row->guru_id,
+                            'nama' => $row->guru_nama ?? 'Guru',
+                            'kualifikasi' => $row->guru_jenjang,
+                            'valid' => (int) $row->valid_count,
+                            'tidak_valid' => (int) $row->tidak_valid_count,
+                            'total' => (int) $row->total_count,
+                        ])
                         ->sortBy('nama', SORT_NATURAL | SORT_FLAG_CASE)
                         ->values();
 
@@ -512,29 +577,14 @@ class PresensiController extends Controller
                         'month_label' => $firstDate ? $firstDate->locale('id')->translatedFormat('F Y') : 'Lainnya',
                         'bulan' => $firstDate?->month,
                         'tahun' => $firstDate?->year,
-                        'total_valid' => $monthItems->where('validitas', 'valid')->count(),
-                        'total_tidak_valid' => $monthItems->where('validitas', 'tidak_valid')->count(),
-                        'total_semua' => $monthItems->count(),
+                        'total_valid' => (int) $gurus->sum('valid'),
+                        'total_tidak_valid' => (int) $gurus->sum('tidak_valid'),
+                        'total_semua' => (int) $gurus->sum('total'),
                         'gurus' => $gurus,
                     ];
                 })
                 ->values();
-        } else {
-            $durasiSource = (clone $query)
-                ->whereNotNull('jam_datang')
-                ->whereNotNull('jam_pulang')
-                ->get(['jam_datang', 'jam_pulang']);
         }
-
-        $totalMenit = 0;
-        $durasiCount = 0;
-        foreach ($durasiSource as $log) {
-            if ($log->jam_datang && $log->jam_pulang) {
-                $totalMenit += $log->jam_datang->diffInMinutes($log->jam_pulang);
-                $durasiCount++;
-            }
-        }
-        $avgDurasi = $durasiCount > 0 ? round($totalMenit / $durasiCount) : 0;
 
         $currentCabang = $context['currentCabang'];
 
@@ -551,6 +601,169 @@ class PresensiController extends Controller
             'isGuru',
             'loggedGuru'
         ));
+    }
+
+    /**
+     * Mulai sesi mengajar Guru Private (wajib mengaktifkan lokasi GPS).
+     */
+    public function privateMulai(Request $request, CabangContextService $contextService): JsonResponse
+    {
+        $validated = $request->validate([
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'keterangan' => 'nullable|string|max:255',
+        ], [
+            'latitude.required' => 'Lokasi GPS wajib diaktifkan untuk mulai mengajar.',
+            'longitude.required' => 'Lokasi GPS wajib diaktifkan untuk mulai mengajar.',
+        ]);
+
+        $loggedGuru = Auth::user()?->resolveGuru();
+        if (! $loggedGuru || ! $loggedGuru->isPrivate()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Fitur ini khusus untuk akun Guru Private.',
+            ], 403);
+        }
+
+        $openSession = Absensi::where('guru_id', $loggedGuru->id)
+            ->where('metode', 'private_gps')
+            ->whereNull('jam_pulang')
+            ->first();
+
+        if ($openSession) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda masih memiliki sesi mengajar aktif yang belum diselesaikan.',
+            ], 422);
+        }
+
+        $coords = round((float) $validated['latitude'], 6).','.round((float) $validated['longitude'], 6);
+        $now = Carbon::now();
+        $cabangId = $loggedGuru->cabang()->value('cabang.id')
+            ?? $contextService->getContext($request)['cabangId'];
+
+        $absensi = Absensi::create([
+            'guru_id' => $loggedGuru->id,
+            'user_id' => Auth::id(),
+            'cabang_id' => $cabangId,
+            'tanggal' => $now->toDateString(),
+            'jam_datang' => $now,
+            'status' => 'hadir',
+            'status_validasi' => 'valid',
+            'metode' => 'private_gps',
+            'lokasi_mulai' => $coords,
+            'lokasi_terakhir' => $coords,
+            'lokasi_updated_at' => $now,
+            'keterangan' => $validated['keterangan'] ?: 'Sesi Mengajar Private',
+        ]);
+
+        PresensiService::clearTargetCache();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Sesi mengajar dimulai. Lokasi GPS mulai direkam.',
+            'data' => [
+                'id' => $absensi->id,
+                'jam_datang' => $absensi->jam_datang->format('H:i:s'),
+                'lokasi_mulai' => $coords,
+                'keterangan' => $absensi->keterangan,
+            ],
+        ]);
+    }
+
+    /**
+     * Rekam pembaruan lokasi berkala selama Guru Private sedang mengajar.
+     */
+    public function privateLokasi(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'absensi_id' => 'required|string|exists:absensi,id',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+        ]);
+
+        $loggedGuru = Auth::user()?->resolveGuru();
+        if (! $loggedGuru) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
+        }
+
+        $absensi = Absensi::where('id', $validated['absensi_id'])
+            ->where('guru_id', $loggedGuru->id)
+            ->where('metode', 'private_gps')
+            ->whereNull('jam_pulang')
+            ->first();
+
+        if (! $absensi) {
+            return response()->json(['success' => false, 'message' => 'Sesi aktif tidak ditemukan.'], 404);
+        }
+
+        $coords = round((float) $validated['latitude'], 6).','.round((float) $validated['longitude'], 6);
+        $now = Carbon::now();
+
+        $absensi->update([
+            'lokasi_terakhir' => $coords,
+            'lokasi_updated_at' => $now,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'lokasi_terakhir' => $coords,
+            'updated_at' => $now->format('H:i:s'),
+        ]);
+    }
+
+    /**
+     * Selesaikan sesi mengajar Guru Private dan rekam lokasi akhir.
+     */
+    public function privateSelesai(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'absensi_id' => 'required|string|exists:absensi,id',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'keterangan' => 'nullable|string|max:255',
+        ], [
+            'latitude.required' => 'Lokasi GPS wajib aktif untuk menyelesaikan sesi mengajar.',
+            'longitude.required' => 'Lokasi GPS wajib aktif untuk menyelesaikan sesi mengajar.',
+        ]);
+
+        $loggedGuru = Auth::user()?->resolveGuru();
+        if (! $loggedGuru) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
+        }
+
+        $absensi = Absensi::where('id', $validated['absensi_id'])
+            ->where('guru_id', $loggedGuru->id)
+            ->where('metode', 'private_gps')
+            ->whereNull('jam_pulang')
+            ->first();
+
+        if (! $absensi) {
+            return response()->json(['success' => false, 'message' => 'Sesi mengajar aktif tidak ditemukan.'], 404);
+        }
+
+        $coords = round((float) $validated['latitude'], 6).','.round((float) $validated['longitude'], 6);
+        $now = Carbon::now();
+
+        $absensi->update([
+            'jam_pulang' => $now,
+            'lokasi_selesai' => $coords,
+            'lokasi_terakhir' => $coords,
+            'lokasi_updated_at' => $now,
+            'keterangan' => ! empty($validated['keterangan']) ? $validated['keterangan'] : $absensi->keterangan,
+        ]);
+
+        PresensiService::clearTargetCache();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Sesi mengajar selesai. Lokasi dan durasi telah direkam.',
+            'data' => [
+                'jam_pulang' => $now->format('H:i:s'),
+                'lokasi_selesai' => $coords,
+                'durasi_menit' => (int) $absensi->jam_datang->diffInMinutes($now),
+            ],
+        ]);
     }
 
     /**

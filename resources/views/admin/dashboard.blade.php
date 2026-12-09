@@ -377,136 +377,6 @@
                 </section>
                 @endif
 
-                <!-- Panel 2: Jadwal Mengajar Hari Ini & Deteksi Bentrok Lintas Cabang (Disembunyikan untuk role Pimpinan Cabang) -->
-                @if((auth()->user()?->role ?? $viewRole ?? '') !== 'cabang')
-                <section id="jadwal" class="bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-2xs">
-                    <div class="p-3 sm:p-3.5 border-b border-slate-200/70 flex items-center justify-between gap-3">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <h2 class="text-xs sm:text-sm font-bold text-slate-900">Jadwal Sesi Mengajar Hari Ini</h2>
-                                <span
-                                    class="text-[11px] font-semibold px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 border border-emerald-200/70">
-                                    Bebas Bentrok
-                                </span>
-                            </div>
-                        </div>
-
-                        <span class="text-xs text-slate-500 font-medium shrink-0">Hari: <strong>Jumat</strong></span>
-                    </div>
-
-                    <!-- 1. Mobile Timeline List (< 640px) -->
-                    <div class="sm:hidden divide-y divide-slate-100">
-                        @foreach($todaySchedules as $jd)
-                            <div class="p-3 space-y-1.5">
-                                <div class="flex items-center justify-between">
-                                    <span class="font-bold text-slate-900 num-tabular text-xs">
-                                        {{ $jd['jam_mulai'] }} - {{ $jd['jam_selesai'] }}
-                                    </span>
-                                    @if($jd['status_presensi'] === 'hadir')
-                                        <span
-                                            class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9.5px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Hadir
-                                            ({{ $jd['jam_scan'] }})
-                                        </span>
-                                    @elseif($jd['status_presensi'] === 'menunggu_scan')
-                                        <span
-                                            class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9.5px] font-bold bg-amber-50 text-amber-800 border border-amber-200/60">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span> Tunggu QR
-                                        </span>
-                                    @else
-                                        <span
-                                            class="inline-flex items-center px-1.5 py-0.2 rounded text-[9.5px] font-medium bg-slate-100 text-slate-600">
-                                            Terjadwal
-                                        </span>
-                                    @endif
-                                </div>
-
-                                <div>
-                                    <p class="text-xs font-bold text-slate-900">{{ $jd['guru'] }}</p>
-                                    <p class="text-xs text-slate-600">{{ $jd['siswa'] }}</p>
-                                </div>
-
-                                <div
-                                    class="flex items-center justify-between text-[10.5px] text-slate-500 pt-1 border-t border-slate-50">
-                                    <span>Ruang: <strong class="text-slate-700">{{ $jd['ruangan'] }}</strong></span>
-                                    <span
-                                        class="px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 font-bold font-mono">{{ $jd['jenjang'] }}</span>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-
-                    <!-- 2. Desktop Table View (>= 640px) -->
-                    <div class="hidden sm:block overflow-x-auto">
-                        <table class="w-full text-left border-collapse text-xs">
-                            <thead>
-                                <tr class="border-b border-slate-200/80 bg-slate-50/50 text-slate-500 font-medium">
-                                    <th class="py-2.5 px-3.5">Jam Sesi</th>
-                                    <th class="py-2.5 px-3.5">Guru Pengajar</th>
-                                    <th class="py-2.5 px-3.5">Siswa & Jenjang</th>
-                                    <th class="py-2.5 px-3.5">Ruangan</th>
-                                    <th class="py-2.5 px-3.5">Presensi Guru</th>
-                                    <th class="py-2.5 px-3.5 text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                @foreach($todaySchedules as $jd)
-                                    <tr class="hover:bg-slate-50/60 transition-colors">
-                                        <td class="py-2.5 px-3.5 font-bold text-slate-900 num-tabular whitespace-nowrap">
-                                            {{ $jd['jam_mulai'] }} - {{ $jd['jam_selesai'] }}
-                                        </td>
-                                        <td class="py-2.5 px-3.5 font-semibold text-slate-900">
-                                            {{ $jd['guru'] }}
-                                        </td>
-                                        <td class="py-2.5 px-3.5">
-                                            <div class="text-slate-800 font-medium">{{ $jd['siswa'] }}</div>
-                                            <span
-                                                class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-100 text-slate-700">
-                                                {{ $jd['jenjang'] }}
-                                            </span>
-                                        </td>
-                                        <td class="py-2.5 px-3.5 text-slate-600 font-medium">
-                                            {{ $jd['ruangan'] }}
-                                        </td>
-                                        <td class="py-2.5 px-3.5 whitespace-nowrap">
-                                            @if($jd['status_presensi'] === 'hadir')
-                                                <span
-                                                    class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10.5px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                                                    <svg class="w-2.5 h-2.5 text-emerald-600" fill="currentColor" viewBox="0 0 8 8">
-                                                        <circle cx="4" cy="4" r="3" />
-                                                    </svg>
-                                                    Hadir ({{ $jd['jam_scan'] }})
-                                                </span>
-                                            @elseif($jd['status_presensi'] === 'menunggu_scan')
-                                                <span
-                                                    class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10.5px] font-bold bg-amber-50 text-amber-800 border border-amber-200/60">
-                                                    <svg class="w-2.5 h-2.5 text-amber-600" fill="currentColor" viewBox="0 0 8 8">
-                                                        <circle cx="4" cy="4" r="3" />
-                                                    </svg>
-                                                    Menunggu Scan QR
-                                                </span>
-                                            @else
-                                                <span
-                                                    class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10.5px] font-medium bg-slate-100 text-slate-600">
-                                                    Terjadwal
-                                                </span>
-                                            @endif
-                                        </td>
-                                        <td class="py-2.5 px-3.5 text-right whitespace-nowrap">
-                                            <button type="button"
-                                                onclick="alert('Jadwal ini telah divalidasi tidak bentrok dengan jadwal guru di cabang lain.')"
-                                                class="px-2 py-0.5 text-[10.5px] font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded transition-colors">
-                                                Cek Irisan
-                                            </button>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-                @endif
-
             </div>
             @endif
 
@@ -514,7 +384,7 @@
             <div class="{{ $isCabangDashboard ? 'lg:col-span-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 items-start' : 'lg:col-span-4 space-y-3 sm:space-y-4' }}">
 
                 <!-- Card 1: Live Sesi QR Presensi Guru Cabang (Token 15-30 detik) -->
-                <section class="bg-gradient-to-br from-[#091534] via-[#0f2557] to-[#173982] text-white rounded-xl p-3 sm:p-3.5 shadow-lg shadow-blue-950/30 relative overflow-hidden">
+                <section id="sesi-qr-card" class="scroll-mt-20 bg-gradient-to-br from-[#091534] via-[#0f2557] to-[#173982] text-white rounded-xl p-3 sm:p-3.5 shadow-lg shadow-blue-950/30 relative overflow-hidden">
                     <div class="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-blue-500/15 blur-2xl"></div>
                     <div class="pointer-events-none absolute -bottom-12 -left-10 w-32 h-32 rounded-full bg-indigo-950/40 blur-2xl"></div>
                     <div class="relative z-10 flex items-center justify-between pb-2.5 border-b border-white/15">
@@ -550,15 +420,31 @@
                                 <p class="text-[11px] text-blue-200">Arahkan kamera guru ke kode QR</p>
                             @endif
                             <div class="flex items-center gap-1.5 text-[10.5px] text-blue-200">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
-                                <span class="truncate">Refresh dalam <strong class="text-white"
-                                        id="countdown-timer">18s</strong></span>
+                                <span class="w-1.5 h-1.5 rounded-full {{ ($qrTokenSession['qr_auto_rotate'] ?? true) ? 'bg-emerald-400' : 'bg-amber-400' }} shrink-0"></span>
+                                @if($qrTokenSession['qr_auto_rotate'] ?? true)
+                                    <span class="truncate">Refresh dalam <strong class="text-white"
+                                            id="countdown-timer">18s</strong></span>
+                                @else
+                                    <span class="truncate font-semibold text-amber-200">QR Statis (Tetap)</span>
+                                @endif
                             </div>
                         </div>
                     </div>
 
-                    <div class="mt-3 pt-2.5 border-t border-blue-800/70 flex items-center justify-between">
-                        <span class="text-[10.5px] text-blue-300 truncate">Resepsionis Lt. 1</span>
+                    <div class="mt-3 pt-2.5 border-t border-blue-800/70 flex items-center justify-between gap-2">
+                        @if((auth()->user()?->role ?? $viewRole ?? '') === 'pusat')
+                            <form method="POST" action="{{ route('admin.cabang.toggle-qr', $currentCabang['id']) }}" class="inline-flex items-center">
+                                @csrf
+                                <input type="hidden" name="anchor" value="sesi-qr-card">
+                                <button type="submit"
+                                    class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10.5px] font-bold border transition-colors cursor-pointer {{ ($qrTokenSession['qr_auto_rotate'] ?? true) ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40 hover:bg-emerald-500/30' : 'bg-white/10 text-amber-200 border-white/20 hover:bg-white/20' }}">
+                                    <span class="w-2 h-2 rounded-full {{ ($qrTokenSession['qr_auto_rotate'] ?? true) ? 'bg-emerald-400' : 'bg-amber-400' }}"></span>
+                                    <span>QR Otomatis: {{ ($qrTokenSession['qr_auto_rotate'] ?? true) ? 'ON' : 'OFF' }}</span>
+                                </button>
+                            </form>
+                        @else
+                            <span class="text-[10.5px] text-blue-300 truncate">Resepsionis Lt. 1</span>
+                        @endif
                         <button type="button" onclick="openModal('modal-qr-display')"
                             class="px-2.5 py-1 text-xs font-bold rounded-lg bg-white text-blue-900 hover:bg-blue-50 active:bg-blue-100 transition-colors shadow-2xs shrink-0">
                             Layar Penuh →
@@ -825,7 +711,11 @@
                 <!-- Floating countdown badge -->
                 <div
                     class="absolute -bottom-3 px-3 py-0.5 rounded-full bg-slate-900 text-white text-[11px] font-bold shadow-md whitespace-nowrap">
-                    Kadaluarsa: <span id="modal-countdown" class="text-amber-400">{{ (int) round($qrTokenSession['expires_in_seconds'] ?? 25) }} detik</span>
+                    @if($qrTokenSession['qr_auto_rotate'] ?? true)
+                        Kadaluarsa: <span id="modal-countdown" class="text-amber-400">{{ (int) round($qrTokenSession['expires_in_seconds'] ?? 25) }} detik</span>
+                    @else
+                        Mode: <span id="modal-countdown" class="text-emerald-400">QR Statis (Tetap)</span>
+                    @endif
                 </div>
             </div>
 
@@ -919,8 +809,12 @@
         <script>
             let countdown = {{ (int) round($qrTokenSession['expires_in_seconds'] ?? 25) }};
             let currentQrSesi = '{{ $qrTokenSession['tipe'] ?? 'datang' }}';
+            let qrAutoRotate = {{ ($qrTokenSession['qr_auto_rotate'] ?? true) ? 'true' : 'false' }};
 
             setInterval(() => {
+                if (!qrAutoRotate) {
+                    return;
+                }
                 countdown = Math.max(0, Math.round(countdown) - 1);
                 if (countdown <= 0) {
                     refreshQrTokenManual();
@@ -943,7 +837,7 @@
 
             async function refreshQrTokenManual() {
                 try {
-                    const res = await fetch('/api/absensi/qr', {
+                    const res = await fetch('{{ route('web.presensi.qr') }}', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',

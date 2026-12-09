@@ -29,7 +29,7 @@ class SppController extends Controller
         $selectedTahun = (int) $request->query('tahun', $tahunSekarang);
         $selectedStatus = $request->query('status', 'semua');
 
-        $query = PembayaranSpp::with(['siswa', 'cabang'])
+        $query = PembayaranSpp::with(['siswa:id,nama,jenjang,kelas,nama_ibu,no_telp_ortu', 'cabang:id,nama,kode'])
             ->where('bulan', $selectedBulan)
             ->where('tahun', $selectedTahun);
 
@@ -63,7 +63,7 @@ class SppController extends Controller
             $baseStatQuery->where('cabang_id', $cabangId);
         }
 
-        $statAgg = $baseStatQuery->selectRaw("
+        $statAgg = $baseStatQuery->toBase()->selectRaw("
             COUNT(*) as total_tagihan,
             COALESCE(SUM(CASE WHEN status = 'lunas' THEN 1 ELSE 0 END), 0) as total_lunas_count,
             COALESCE(SUM(CASE WHEN status = 'belum_bayar' THEN 1 ELSE 0 END), 0) as total_belum_bayar_count,
@@ -88,6 +88,38 @@ class SppController extends Controller
         ];
         $currentCabang = $context['currentCabang'];
 
+        $now = now();
+        $currentYear = (int) $now->year;
+        $currentMonth = (int) $now->month;
+
+        $siswaIds = $sppList->pluck('siswa_id')->unique()->filter();
+        $unpaidBySiswa = $siswaIds->isEmpty()
+            ? collect()
+            : PembayaranSpp::whereIn('siswa_id', $siswaIds)
+                ->where('status', 'belum_bayar')
+                ->orderBy('tahun')
+                ->orderBy('bulan')
+                ->get(['id', 'siswa_id', 'bulan', 'tahun', 'nominal'])
+                ->groupBy('siswa_id')
+                ->map(function ($items) use ($namaBulanList, $currentYear, $currentMonth) {
+                    return $items->map(function ($row) use ($namaBulanList, $currentYear, $currentMonth) {
+                        $bulanNama = $namaBulanList[$row->bulan] ?? ('Bulan '.$row->bulan);
+                        $tahun = (int) $row->tahun;
+                        $bulan = (int) $row->bulan;
+                        $isOverdue = $tahun < $currentYear || ($tahun === $currentYear && $bulan < $currentMonth);
+
+                        return [
+                            'id' => $row->id,
+                            'bulan' => $bulan,
+                            'tahun' => $tahun,
+                            'label' => $bulanNama.' '.$tahun,
+                            'short_label' => $tahun === $currentYear ? $bulanNama : $bulanNama.' '.$tahun,
+                            'is_overdue' => $isOverdue,
+                            'nominal' => (int) $row->nominal,
+                        ];
+                    })->values();
+                });
+
         return view('admin.spp.index', compact(
             'sppList',
             'selectedBulan',
@@ -102,7 +134,8 @@ class SppController extends Controller
             'persentaseLunas',
             'namaBulanList',
             'currentCabang',
-            'context'
+            'context',
+            'unpaidBySiswa'
         ));
     }
 
@@ -112,6 +145,7 @@ class SppController extends Controller
     public function kwitansi(string $id): View
     {
         $spp = PembayaranSpp::with(['siswa', 'cabang'])->findOrFail($id);
+        $this->assertCabangAccess($spp->cabang_id);
 
         return view('admin.spp.kwitansi', compact('spp'));
     }
@@ -127,10 +161,15 @@ class SppController extends Controller
             'cabang_id' => 'nullable|string|exists:cabang,id',
         ]);
 
+        $this->assertCabangAccess($validated['cabang_id'] ?? null);
+        $targetCabangId = $request->user()?->role === 'cabang'
+            ? $request->user()->cabang_id
+            : ($validated['cabang_id'] ?? null);
+
         $result = $service->generateMonthlyBilling(
             (int) $validated['bulan'],
             (int) $validated['tahun'],
-            $validated['cabang_id'] ?? null
+            $targetCabangId
         );
 
         if ($request->wantsJson()) {
@@ -154,6 +193,9 @@ class SppController extends Controller
             'tanggal_bayar' => 'nullable|date',
         ]);
 
+        $existingSpp = PembayaranSpp::findOrFail($id);
+        $this->assertCabangAccess($existingSpp->cabang_id);
+
         $spp = $service->bayar($id, $validated);
 
         if ($request->wantsJson()) {
@@ -176,6 +218,9 @@ class SppController extends Controller
      */
     public function markSent(Request $request, string $id, SppService $service): JsonResponse|RedirectResponse
     {
+        $existingSpp = PembayaranSpp::findOrFail($id);
+        $this->assertCabangAccess($existingSpp->cabang_id);
+
         $spp = $service->markSent($id);
 
         if ($request->wantsJson()) {

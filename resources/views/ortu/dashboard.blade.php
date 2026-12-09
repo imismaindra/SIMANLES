@@ -5,6 +5,8 @@
 @section('content')
 <div class="space-y-5 pb-20 lg:pb-2">
 
+    @include('ortu.partials.spp-alert')
+
     <!-- Header & Child Selector -->
     <div class="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200/70">

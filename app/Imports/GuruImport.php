@@ -83,6 +83,7 @@ class GuruImport implements ToCollection, WithHeadingRow
                 'alamat' => $alamat,
                 'jenjang' => $normalizedKualifikasi[0] ?? 'SD',
                 'kualifikasi' => $normalizedKualifikasi,
+                'tipe_guru' => strtolower(trim((string) ($row['tipe_guru'] ?? 'reguler'))) === 'private' ? 'private' : 'reguler',
                 'cabang_id' => $this->cabangId,
             ]);
 

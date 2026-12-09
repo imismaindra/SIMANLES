@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CatatanBelajar;
+use App\Models\PembayaranSpp;
 use App\Models\Siswa;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -19,6 +20,7 @@ class OrtuPortalController extends Controller
         [$anakList, $selectedAnak] = $this->resolveAnak($request);
 
         $todayNote = null;
+        $sppAlerts = $this->buildSppAlerts($selectedAnak);
         $stats = [
             'total' => 0,
             'sangat_baik' => 0,
@@ -62,7 +64,8 @@ class OrtuPortalController extends Controller
             'anakList',
             'selectedAnak',
             'todayNote',
-            'stats'
+            'stats',
+            'sppAlerts'
         ));
     }
 
@@ -110,6 +113,101 @@ class OrtuPortalController extends Controller
             'catatanList',
             'stats'
         ));
+    }
+
+    /**
+     * Halaman Riwayat Pembayaran SPP Anak.
+     */
+    public function pembayaran(Request $request): View
+    {
+        [$anakList, $selectedAnak] = $this->resolveAnak($request);
+
+        $riwayatPembayaran = collect();
+        $sppAlerts = $this->buildSppAlerts($selectedAnak);
+
+        if ($selectedAnak) {
+            $riwayatPembayaran = PembayaranSpp::where('siswa_id', $selectedAnak->id)
+                ->where('status', 'lunas')
+                ->orderByDesc('tahun')
+                ->orderByDesc('bulan')
+                ->get();
+        }
+
+        return view('ortu.pembayaran', compact(
+            'anakList',
+            'selectedAnak',
+            'riwayatPembayaran',
+            'sppAlerts'
+        ));
+    }
+
+    /**
+     * Ringkasan notifikasi tunggakan & tagihan SPP bulan berjalan untuk orang tua.
+     *
+     * @return array{
+     *     overdueCount: int,
+     *     overdueMonths: string,
+     *     overdueTotal: int,
+     *     currentMonthLabel: ?string,
+     *     currentMonthNominal: int
+     * }
+     */
+    private function buildSppAlerts(?Siswa $selectedAnak): array
+    {
+        $empty = [
+            'overdueCount' => 0,
+            'overdueMonths' => '',
+            'overdueTotal' => 0,
+            'currentMonthLabel' => null,
+            'currentMonthNominal' => 0,
+        ];
+
+        if (! $selectedAnak) {
+            return $empty;
+        }
+
+        $namaBulanList = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+
+        $now = now();
+        $currentYear = (int) $now->year;
+        $currentMonth = (int) $now->month;
+
+        $unpaid = PembayaranSpp::where('siswa_id', $selectedAnak->id)
+            ->where('status', 'belum_bayar')
+            ->orderBy('tahun')
+            ->orderBy('bulan')
+            ->get(['bulan', 'tahun', 'nominal']);
+
+        $overdueLabels = [];
+        $overdueTotal = 0;
+        $currentMonthLabel = null;
+        $currentMonthNominal = 0;
+
+        foreach ($unpaid as $row) {
+            $tahun = (int) $row->tahun;
+            $bulan = (int) $row->bulan;
+            $bulanNama = $namaBulanList[$bulan] ?? ('Bulan '.$bulan);
+
+            if ($tahun < $currentYear || ($tahun === $currentYear && $bulan < $currentMonth)) {
+                $overdueLabels[] = $tahun === $currentYear ? $bulanNama : $bulanNama.' '.$tahun;
+                $overdueTotal += (int) $row->nominal;
+            } elseif ($tahun === $currentYear && $bulan === $currentMonth) {
+                $currentMonthLabel = $bulanNama.' '.$tahun;
+                $currentMonthNominal += (int) $row->nominal;
+            }
+        }
+
+        return [
+            'overdueCount' => count($overdueLabels),
+            'overdueMonths' => implode(', ', $overdueLabels),
+            'overdueTotal' => $overdueTotal,
+            'currentMonthLabel' => $currentMonthLabel,
+            'currentMonthNominal' => $currentMonthNominal,
+        ];
     }
 
     /**

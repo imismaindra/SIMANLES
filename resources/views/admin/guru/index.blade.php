@@ -113,14 +113,28 @@
                             @endif
                             <div class="min-w-0">
                                 <h3 class="font-bold text-slate-900 text-sm truncate">{{ $guru->nama }}</h3>
-                                <span class="inline-block mt-0.5 text-[10.5px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono font-semibold">
-                                    {{ $guru->no_pegawai ?: 'NIP-3100' }}
-                                </span>
+                                <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
+                                    <span class="inline-block text-[10.5px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono font-semibold">
+                                        {{ $guru->no_pegawai ?: 'NIP-3100' }}
+                                    </span>
+                                    @if($guru->isPrivate())
+                                        <span class="inline-block text-[10px] px-2 py-0.5 rounded-md bg-violet-100 text-violet-800 font-bold border border-violet-200 whitespace-nowrap">
+                                            Private
+                                        </span>
+                                    @endif
+                                </div>
                             </div>
                         </div>
 
                         <!-- Actions -->
                         <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="confirmResetPasswordGuru('{{ $guru->id }}', '{{ addslashes($guru->nama) }}')"
+                                class="p-1.5 text-slate-500 hover:text-amber-700 bg-slate-50 hover:bg-amber-50 border border-slate-200/80 rounded-lg transition-colors cursor-pointer"
+                                title="Reset Password ke Tanggal Lahir">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                                </svg>
+                            </button>
                             <button type="button" onclick='openEditGuru(@json($guru))'
                                 class="p-1.5 text-slate-500 hover:text-blue-800 bg-slate-50 hover:bg-blue-50 border border-slate-200/80 rounded-lg transition-colors" title="Edit Profil & Kualifikasi Guru">
                                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -200,16 +214,20 @@
                         class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Email Pengguna (Untuk Login)</label>
-                    <input type="email" name="email" placeholder="guru@lespintar.id"
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tipe Guru *</label>
+                    <select name="tipe_guru"
                         class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
+                        <option value="reguler">Reguler (Maks. 6 siswa, presensi QR cabang)</option>
+                        <option value="private">Private (Tanpa batas siswa, jam fleksibel + wajib GPS)</option>
+                    </select>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Pegawai / NIP</label>
-                    <input type="text" name="no_pegawai" placeholder="NIP-3105"
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Pegawai / NIP (Username Login)</label>
+                    <input type="text" name="no_pegawai" placeholder="NIP-3105 (kosongkan untuk generate otomatis)"
                         class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
+                    <p class="text-[11px] text-slate-500 mt-1">Guru login menggunakan NIP sebagai username dan tanggal lahir sebagai password default.</p>
                 </div>
 
                 <div>
@@ -285,6 +303,15 @@
                         class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
                 </div>
 
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tipe Guru *</label>
+                    <select name="tipe_guru" id="edit-guru-tipe"
+                        class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
+                        <option value="reguler">Reguler (Maks. 6 siswa, presensi QR cabang)</option>
+                        <option value="private">Private (Tanpa batas siswa, jam fleksibel + wajib GPS)</option>
+                    </select>
+                </div>
+
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">No. WhatsApp / HP</label>
                     <input type="tel" name="no_telp" id="edit-guru-telp" placeholder="08xxxxxxxxxx"
@@ -354,12 +381,21 @@
             @csrf
             <input type="hidden" name="cabang_id" value="{{ $currentCabang['id'] }}">
 
-            <div class="p-3 bg-blue-50/70 border border-blue-200/70 rounded-xl text-xs text-blue-900 space-y-1">
-                <p class="font-bold">Format Kolom Header Excel:</p>
+            <div class="p-3 bg-blue-50/70 border border-blue-200/70 rounded-xl text-xs text-blue-900 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="font-bold">Format Kolom Header Excel:</p>
+                    <a href="{{ route('web.guru.template') }}"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-blue-100 text-blue-900 border border-blue-200 font-bold text-[11px] shadow-2xs transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span>Unduh Template</span>
+                    </a>
+                </div>
                 <p class="font-mono text-[11px] bg-white p-1.5 rounded border border-blue-200">
-                    nama, email, no_pegawai, no_telp, tanggal_lahir, alamat, kualifikasi
+                    nama, no_pegawai, no_telp, tanggal_lahir, alamat, kualifikasi, tipe_guru
                 </p>
-                <p class="text-[11px] text-blue-800 mt-1">Kolom kualifikasi dapat diisi dipisahkan koma, contoh: <code>SD,SMP</code>.</p>
+                <p class="text-[11px] text-blue-800">Kolom kualifikasi dipisah koma (contoh: <code>SD,SMP</code>). Isi <code>tipe_guru</code> dengan <code>reguler</code> atau <code>private</code>.</p>
             </div>
 
             <div>
@@ -432,6 +468,36 @@
                 class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/80 text-xs font-semibold transition-colors">
                 Tutup
             </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 7: Konfirmasi Reset Password Guru -->
+<div id="modal-confirm-reset-password-guru" onclick="closeModal('modal-confirm-reset-password-guru')" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden flex items-center justify-center p-3 sm:p-4">
+    <div onclick="event.stopPropagation()" class="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+        <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 mx-auto flex items-center justify-center shadow-xs">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+            </svg>
+        </div>
+        <div>
+            <h3 class="text-base font-bold text-slate-900">Reset Password Guru?</h3>
+            <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                Password akun <strong id="reset-password-guru-name" class="text-slate-800"></strong> akan dikembalikan ke <strong class="text-slate-700">tanggal lahirnya (YYYY-MM-DD)</strong>.
+            </p>
+        </div>
+        <div class="grid grid-cols-2 gap-3 pt-2">
+            <button type="button" onclick="closeModal('modal-confirm-reset-password-guru')"
+                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold text-xs transition-colors cursor-pointer">
+                Batal
+            </button>
+            <form id="form-reset-password-guru" method="POST" action="" class="w-full m-0 p-0 block">
+                @csrf
+                <button type="submit"
+                    class="w-full px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors shadow-xs block text-center cursor-pointer">
+                    Ya, Reset
+                </button>
+            </form>
         </div>
     </div>
 </div>
@@ -512,7 +578,10 @@
                 const li = document.createElement('li');
                 li.className = 'flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:bg-slate-100/70 transition-colors';
 
-                const unassignRoute = '/guru/unassign/' + s.id;
+                const escapeHtml = (val) => String(val ?? '').replace(/[&<>"']/g, (ch) => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                }[ch]));
+                const unassignRoute = '/guru/unassign/' + encodeURIComponent(s.id);
                 const csrfToken = '{{ csrf_token() }}';
 
                 li.innerHTML = `
@@ -521,9 +590,9 @@
                             ${idx + 1}
                         </span>
                         <div class="min-w-0">
-                            <p class="font-bold text-xs text-slate-900 truncate">${s.nama}</p>
+                            <p class="font-bold text-xs text-slate-900 truncate">${escapeHtml(s.nama)}</p>
                             <p class="text-[11px] text-slate-500">
-                                <span class="font-semibold text-blue-900">${s.jenjang}</span> · Kelas ${s.kelas}
+                                <span class="font-semibold text-blue-900">${escapeHtml(s.jenjang)}</span> · Kelas ${escapeHtml(s.kelas)}
                             </p>
                         </div>
                     </div>
@@ -547,6 +616,7 @@
         document.getElementById('form-edit-guru').action = '/guru/' + data.id;
         document.getElementById('modal-edit-guru-title').textContent = 'Edit Guru: ' + data.nama;
         document.getElementById('edit-guru-nama').value = data.nama || '';
+        document.getElementById('edit-guru-tipe').value = data.tipe_guru || 'reguler';
         document.getElementById('edit-guru-telp').value = data.no_telp || '';
         document.getElementById('edit-guru-tanggal-lahir').value = data.tanggal_lahir ? data.tanggal_lahir.substring(0, 10) : '';
         document.getElementById('edit-guru-alamat').value = data.alamat || '';
@@ -566,6 +636,12 @@
         document.getElementById('form-delete-guru').action = '/guru/' + guruId;
         document.getElementById('delete-guru-name').textContent = guruNama;
         openModal('modal-confirm-delete-guru');
+    }
+
+    function confirmResetPasswordGuru(guruId, guruNama) {
+        document.getElementById('form-reset-password-guru').action = '/guru/' + guruId + '/reset-password';
+        document.getElementById('reset-password-guru-name').textContent = guruNama;
+        openModal('modal-confirm-reset-password-guru');
     }
 
     function openAssignModal(guruId, guruNama, guruJenjangStr) {

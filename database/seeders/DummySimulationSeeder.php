@@ -28,8 +28,8 @@ class DummySimulationSeeder extends Seeder
     public const EMAIL_DOMAIN = '@simulasi.lespintar.id';
 
     /**
-     * Isi data dummy realistis 5 cabang, 12 guru/cabang (90% mengajar 6 siswa),
-     * keuangan 3 bulan, dan kehadiran guru 2 bulan.
+     * Isi data dummy realistis 7 cabang (Prambon, Ponokawan, Balongbendo, Java Residence,
+     * Watugolong, Karangpoh, Gondang) dengan keuangan & riwayat hadir November–Desember 2026.
      */
     public function run(): void
     {
@@ -38,56 +38,88 @@ class DummySimulationSeeder extends Seeder
 
             $now = Carbon::now();
             $months = [
-                $now->copy()->subMonthsNoOverflow(2)->startOfMonth(),
-                $now->copy()->subMonthNoOverflow()->startOfMonth(),
-                $now->copy()->startOfMonth(),
+                Carbon::create(2026, 11, 1)->startOfMonth(),
+                Carbon::create(2026, 12, 1)->startOfMonth(),
             ];
 
             $cabangConfigs = [
                 [
-                    'id' => self::CABANG_PREFIX.'1',
-                    'kode' => 'CAB-SBY',
-                    'nama' => 'Cabang Surabaya',
-                    'alamat' => 'Jl. Ketintang Baru No. 18, Gayungan, Surabaya',
-                    'kota' => 'Surabaya',
-                    'pimpinan_email' => 'cabang.sby'.self::EMAIL_DOMAIN,
-                    'pimpinan_nama' => 'Bpk. Hendra Wijaya',
-                ],
-                [
-                    'id' => self::CABANG_PREFIX.'2',
-                    'kode' => 'CAB-MLG',
-                    'nama' => 'Cabang Malang',
-                    'alamat' => 'Jl. Soekarno Hatta No. 45, Lowokwaru, Malang',
-                    'kota' => 'Malang',
-                    'pimpinan_email' => 'cabang.mlg'.self::EMAIL_DOMAIN,
-                    'pimpinan_nama' => 'Ibu Rahayu Ningsih',
-                ],
-                [
-                    'id' => self::CABANG_PREFIX.'3',
-                    'kode' => 'CAB-GRS',
-                    'nama' => 'Cabang Gresik',
-                    'alamat' => 'Jl. Dr. Wahidin Sudirohusodo No. 28, Kebomas, Gresik',
-                    'kota' => 'Gresik',
-                    'pimpinan_email' => 'cabang.grs'.self::EMAIL_DOMAIN,
-                    'pimpinan_nama' => 'Bpk. Agus Santoso',
-                ],
-                [
-                    'id' => self::CABANG_PREFIX.'4',
-                    'kode' => 'CAB-SDA',
-                    'nama' => 'Cabang Sidoarjo',
-                    'alamat' => 'Jl. Pahlawan No. 72, Magersari, Sidoarjo',
+                    'id' => self::CABANG_PREFIX.'prambon',
+                    'kode' => 'CAB-PRB',
+                    'nama' => 'Cabang Prambon',
+                    'alamat' => 'Jl. Raya Prambon No. 12, Prambon, Sidoarjo',
                     'kota' => 'Sidoarjo',
-                    'pimpinan_email' => 'cabang.sda'.self::EMAIL_DOMAIN,
-                    'pimpinan_nama' => 'Ibu Sri Mulyani',
+                    'pimpinan_email' => 'cabang.prambon'.self::EMAIL_DOMAIN,
+                    'pimpinan_nama' => 'Pimpinan Cabang Prambon',
+                    'guru_count' => 2,
+                    'siswa_count' => 11,
                 ],
                 [
-                    'id' => self::CABANG_PREFIX.'5',
-                    'kode' => 'CAB-MJK',
-                    'nama' => 'Cabang Mojokerto',
-                    'alamat' => 'Jl. Majapahit No. 104, Kranggan, Mojokerto',
+                    'id' => self::CABANG_PREFIX.'ponokawan',
+                    'kode' => 'CAB-PNK-SIM',
+                    'nama' => 'Cabang Ponokawan',
+                    'alamat' => 'Jl. Raya Ponokawan No. 18, Krian, Sidoarjo',
+                    'kota' => 'Sidoarjo',
+                    'pimpinan_email' => 'cabang.ponokawan.sim'.self::EMAIL_DOMAIN,
+                    'pimpinan_nama' => 'Pimpinan Cabang Ponokawan',
+                    'guru_count' => 9,
+                    'siswa_count' => 59,
+                    'skip_if_exists_id' => 'cab-ponokawan',
+                ],
+                [
+                    'id' => self::CABANG_PREFIX.'balongbendo',
+                    'kode' => 'CAB-BLB',
+                    'nama' => 'Cabang Balongbendo',
+                    'alamat' => 'Jl. Raya Balongbendo No. 45, Balongbendo, Sidoarjo',
+                    'kota' => 'Sidoarjo',
+                    'pimpinan_email' => 'cabang.balongbendo'.self::EMAIL_DOMAIN,
+                    'pimpinan_nama' => 'Pimpinan Cabang Balongbendo',
+                    'guru_count' => 10,
+                    'siswa_count' => 86,
+                ],
+                [
+                    'id' => self::CABANG_PREFIX.'java-residence',
+                    'kode' => 'CAB-JVR',
+                    'nama' => 'Cabang Java Residence',
+                    'alamat' => 'Perum Java Residence Blok A No. 8, Sidoarjo',
+                    'kota' => 'Sidoarjo',
+                    'pimpinan_email' => 'cabang.java'.self::EMAIL_DOMAIN,
+                    'pimpinan_nama' => 'Pimpinan Cabang Java Residence',
+                    'guru_count' => 7,
+                    'siswa_count' => 42,
+                ],
+                [
+                    'id' => self::CABANG_PREFIX.'watugolong',
+                    'kode' => 'CAB-WTG',
+                    'nama' => 'Cabang Watugolong',
+                    'alamat' => 'Jl. Raya Watugolong No. 27, Krian, Sidoarjo',
+                    'kota' => 'Sidoarjo',
+                    'pimpinan_email' => 'cabang.watugolong'.self::EMAIL_DOMAIN,
+                    'pimpinan_nama' => 'Pimpinan Cabang Watugolong',
+                    'guru_count' => 9,
+                    'siswa_count' => 82,
+                ],
+                [
+                    'id' => self::CABANG_PREFIX.'karangpoh',
+                    'kode' => 'CAB-KRP',
+                    'nama' => 'Cabang Karangpoh',
+                    'alamat' => 'Jl. Raya Karangpoh No. 33, Gresik',
+                    'kota' => 'Gresik',
+                    'pimpinan_email' => 'cabang.karangpoh'.self::EMAIL_DOMAIN,
+                    'pimpinan_nama' => 'Pimpinan Cabang Karangpoh',
+                    'guru_count' => 11,
+                    'siswa_count' => 77,
+                ],
+                [
+                    'id' => self::CABANG_PREFIX.'gondang',
+                    'kode' => 'CAB-GDG',
+                    'nama' => 'Cabang Gondang',
+                    'alamat' => 'Jl. Raya Gondang No. 19, Mojokerto',
                     'kota' => 'Mojokerto',
-                    'pimpinan_email' => 'cabang.mjk'.self::EMAIL_DOMAIN,
-                    'pimpinan_nama' => 'Bpk. Wahyu Hidayat',
+                    'pimpinan_email' => 'cabang.gondang'.self::EMAIL_DOMAIN,
+                    'pimpinan_nama' => 'Pimpinan Cabang Gondang',
+                    'guru_count' => 5,
+                    'siswa_count' => 26,
                 ],
             ];
 
@@ -140,13 +172,21 @@ class DummySimulationSeeder extends Seeder
             $hariKerja = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
 
             foreach ($cabangConfigs as $cabIndex => $cfg) {
-                $cabang = Cabang::create([
+                if (! empty($cfg['skip_if_exists_id']) && Cabang::where('id', $cfg['skip_if_exists_id'])->exists()) {
+                    continue;
+                }
+
+                $nowStr = $now->toDateTimeString();
+                DB::table('cabang')->insert([
                     'id' => $cfg['id'],
                     'kode' => $cfg['kode'],
                     'nama' => $cfg['nama'],
                     'alamat' => $cfg['alamat'],
                     'status' => 'aktif',
+                    'created_at' => $nowStr,
+                    'updated_at' => $nowStr,
                 ]);
+                $cabang = Cabang::findOrFail($cfg['id']);
 
                 $pimpinanUser = User::create([
                     'name' => $cfg['pimpinan_nama'],
@@ -165,12 +205,14 @@ class DummySimulationSeeder extends Seeder
                     ]
                 );
 
-                // 12 Guru per cabang (rotasi variasi nama antar cabang agar tetap unik & natural)
+                // Guru per cabang sesuai konfigurasi tabel
                 $gurus = [];
-                foreach ($guruPool as $gIndex => $gTpl) {
+                $guruCountTarget = (int) ($cfg['guru_count'] ?? 12);
+                for ($gIndex = 0; $gIndex < $guruCountTarget; $gIndex++) {
+                    $gTpl = $guruPool[$gIndex % count($guruPool)];
                     $num = ($cabIndex + 1).str_pad((string) ($gIndex + 1), 2, '0', STR_PAD_LEFT);
                     $email = "guru{$num}".self::EMAIL_DOMAIN;
-                    $namaGuru = $gTpl['nama'].($cabIndex > 0 ? ' '.chr(65 + $cabIndex).'.' : '');
+                    $namaGuru = $gTpl['nama'].($cabIndex > 0 ? ' '.chr(65 + ($cabIndex % 20)).'.' : '');
                     $nip = 'NIP-'.$cfg['kode'].'-'.str_pad((string) ($gIndex + 1), 2, '0', STR_PAD_LEFT);
                     $tglLahir = '199'.($gIndex % 6).'-0'.(($gIndex % 9) + 1).'-1'.($gIndex % 9);
 
@@ -185,8 +227,9 @@ class DummySimulationSeeder extends Seeder
                         'is_active' => true,
                     ]);
 
-                    $guru = Guru::create([
-                        'id' => self::GURU_PREFIX.$num,
+                    $guruId = self::GURU_PREFIX.$num;
+                    DB::table('guru')->insert([
+                        'id' => $guruId,
                         'user_id' => $guruUser->id,
                         'nama' => $namaGuru,
                         'email' => $email,
@@ -196,7 +239,10 @@ class DummySimulationSeeder extends Seeder
                         'alamat' => $cfg['alamat'],
                         'jenjang' => $gTpl['jenjang'],
                         'is_active' => true,
+                        'created_at' => $nowStr,
+                        'updated_at' => $nowStr,
                     ]);
+                    $guru = Guru::findOrFail($guruId);
 
                     DB::table('guru_cabang')->insert([
                         'guru_id' => $guru->id,
@@ -224,37 +270,38 @@ class DummySimulationSeeder extends Seeder
                     $gurus[] = ['model' => $guru, 'jenjang' => $gTpl['jenjang']];
                 }
 
-                // 90% guru mengajar 6 siswa:
-                // Dari 12 guru: 11 guru (91.7%) x 6 siswa = 66 siswa + 1 guru x 3 siswa + 2 siswa antre = 71 siswa/cabang
+                // Siswa per cabang sesuai konfigurasi tabel (alokasi max 6 siswa/guru, sisanya antre)
                 $siswas = [];
+                $siswaCountTarget = (int) ($cfg['siswa_count'] ?? 71);
+                $maxAssignable = count($gurus) * 6;
+                $assignableCount = min($siswaCountTarget, $maxAssignable);
                 $sCounter = 0;
 
-                foreach ($gurus as $gIndex => $gWrap) {
-                    $quotaCount = $gIndex < 11 ? 6 : 3;
+                for ($i = 0; $i < $assignableCount; $i++) {
+                    $gWrap = $gurus[$i % count($gurus)];
                     $jenjang = $gWrap['jenjang'];
                     $kelasOptions = $jenjangMap[$jenjang];
+                    $sCounter++;
 
-                    for ($q = 0; $q < $quotaCount; $q++) {
-                        $sCounter++;
-                        $siswas[] = $this->createDummyStudent(
-                            $cabang->id,
-                            $cfg['kota'],
-                            $cabIndex,
-                            $sCounter,
-                            $jenjang,
-                            $kelasOptions[($sCounter + $q) % count($kelasOptions)],
-                            $gWrap['model']->id,
-                            $siswaFirst,
-                            $siswaLast,
-                            $ibuFirst,
-                            $ibuLast
-                        );
-                    }
+                    $siswas[] = $this->createDummyStudent(
+                        $cabang->id,
+                        $cfg['kota'],
+                        $cabIndex,
+                        $sCounter,
+                        $jenjang,
+                        $kelasOptions[$sCounter % count($kelasOptions)],
+                        $gWrap['model']->id,
+                        $siswaFirst,
+                        $siswaLast,
+                        $ibuFirst,
+                        $ibuLast
+                    );
                 }
 
-                // 2 Siswa antre alokasi guru per cabang
-                foreach (['SD', 'SMP'] as $antreJenjang) {
+                $antreJenjangs = ['TK', 'SD', 'SMP', 'SMA_SMK'];
+                while ($sCounter < $siswaCountTarget) {
                     $sCounter++;
+                    $antreJenjang = $antreJenjangs[$sCounter % count($antreJenjangs)];
                     $kelasOptions = $jenjangMap[$antreJenjang];
                     $siswas[] = $this->createDummyStudent(
                         $cabang->id,
@@ -292,7 +339,9 @@ class DummySimulationSeeder extends Seeder
                     $kwCounter = 1;
                     foreach ($siswas as $idx => $siswa) {
                         $nominal = TarifSpp::getRate($siswa->jenjang, $siswa->kelas);
-                        $isPaid = (($idx + $mOffset) % $unpaidMod !== 0);
+                        $isPaid = ($idx % 15 !== 0)
+                            && ! ($idx % 11 === 1 && $mOffset >= 1)
+                            && (($idx + $mOffset) % $unpaidMod !== 0);
                         $tglBayar = null;
                         $noKwitansi = null;
 
@@ -345,38 +394,36 @@ class DummySimulationSeeder extends Seeder
                         ]);
                     }
 
-                    // Kehadiran / Absensi Guru untuk 2 bulan terakhir ($mOffset >= 1)
-                    if ($mOffset >= 1) {
-                        $cursor = $monthStart->copy();
-                        $dayIndex = 0;
-                        while ($cursor->lte($monthEnd)) {
-                            if ($cursor->isWeekday()) {
-                                foreach ($gurus as $gIdx => $gWrap) {
-                                    $guru = $gWrap['model'];
-                                    $isInvalid = (($dayIndex + $gIdx + $mOffset) % 6 === 0);
-                                    $jamDatang = $isInvalid
-                                        ? $cursor->copy()->setTime(18, 10 + ($gIdx % 10), 0)
-                                        : $cursor->copy()->setTime(17, 45 + ($gIdx % 12), 0);
-                                    $jamPulang = $isInvalid
-                                        ? $cursor->copy()->setTime(19, 45, 0)
-                                        : $cursor->copy()->setTime(20, 2 + ($gIdx % 10), 0);
+                    // Kehadiran / Absensi Guru untuk 2 bulan (November & Desember)
+                    $cursor = $monthStart->copy();
+                    $dayIndex = 0;
+                    while ($cursor->lte($monthEnd)) {
+                        if ($cursor->isWeekday()) {
+                            foreach ($gurus as $gIdx => $gWrap) {
+                                $guru = $gWrap['model'];
+                                $isInvalid = (($dayIndex + $gIdx + $mOffset) % 6 === 0);
+                                $jamDatang = $isInvalid
+                                    ? $cursor->copy()->setTime(18, 10 + ($gIdx % 10), 0)
+                                    : $cursor->copy()->setTime(17, 45 + ($gIdx % 12), 0);
+                                $jamPulang = $isInvalid
+                                    ? $cursor->copy()->setTime(19, 45, 0)
+                                    : $cursor->copy()->setTime(20, 2 + ($gIdx % 10), 0);
 
-                                    Absensi::create([
-                                        'guru_id' => $guru->id,
-                                        'user_id' => $guru->user_id,
-                                        'cabang_id' => $cabang->id,
-                                        'tanggal' => $cursor->toDateString(),
-                                        'jam_datang' => $jamDatang,
-                                        'jam_pulang' => $jamPulang,
-                                        'status_validasi' => $isInvalid ? 'tidak_valid' : 'valid',
-                                        'is_manual_override' => false,
-                                        'keterangan' => 'Presensi Harian QR',
-                                    ]);
-                                }
-                                $dayIndex++;
+                                Absensi::create([
+                                    'guru_id' => $guru->id,
+                                    'user_id' => $guru->user_id,
+                                    'cabang_id' => $cabang->id,
+                                    'tanggal' => $cursor->toDateString(),
+                                    'jam_datang' => $jamDatang,
+                                    'jam_pulang' => $jamPulang,
+                                    'status_validasi' => $isInvalid ? 'tidak_valid' : 'valid',
+                                    'is_manual_override' => false,
+                                    'keterangan' => 'Presensi Harian QR',
+                                ]);
                             }
-                            $cursor->addDay();
+                            $dayIndex++;
                         }
+                        $cursor->addDay();
                     }
                 }
 
@@ -430,7 +477,140 @@ class DummySimulationSeeder extends Seeder
                     'ip_address' => '127.0.0.1',
                 ]);
             }
+
+            // Isi juga data dummy keuangan (3 bulan) & akademik (absensi + catatan) untuk Cabang Ponokawan bila ada
+            $this->seedExistingCabangData('cab-ponokawan', $months, $now);
         });
+    }
+
+    /**
+     * Isi data dummy keuangan & akademik untuk cabang bawaan (mis. Ponokawan) dengan penanda aman untuk clear().
+     *
+     * @param  array<int, Carbon>  $months
+     */
+    private function seedExistingCabangData(string $cabangId, array $months, Carbon $now): void
+    {
+        $cabang = Cabang::find($cabangId);
+        if (! $cabang) {
+            return;
+        }
+
+        $siswas = Siswa::where('cabang_id', $cabang->id)->where('status', 'aktif')->get();
+        $gurus = Guru::whereHas('cabang', fn ($q) => $q->where('cabang.id', $cabang->id))
+            ->where('is_active', true)
+            ->get();
+
+        if ($siswas->isEmpty() || $gurus->isEmpty()) {
+            return;
+        }
+
+        foreach ($months as $mOffset => $monthStart) {
+            $bulan = (int) $monthStart->month;
+            $tahun = (int) $monthStart->year;
+            $namaBulan = $monthStart->locale('id')->translatedFormat('F Y');
+            $monthEnd = $monthStart->copy()->endOfMonth();
+            if ($monthEnd->greaterThan($now)) {
+                $monthEnd = $now->copy();
+            }
+
+            $totalSppMasuk = 0.0;
+            $kwCounter = 1;
+            $unpaidMod = match ($mOffset) {
+                0 => 10,
+                1 => 7,
+                default => 5,
+            };
+
+            foreach ($siswas as $idx => $siswa) {
+                $nominal = TarifSpp::getRate($siswa->jenjang, $siswa->kelas);
+                $isPaid = ($idx % 15 !== 0)
+                    && ! ($idx % 11 === 1 && $mOffset >= 1)
+                    && (($idx + $mOffset) % $unpaidMod !== 0);
+                $tglBayar = null;
+                $noKwitansi = null;
+
+                if ($isPaid) {
+                    $day = min($monthEnd->day, max(2, 3 + ($idx % 20)));
+                    $tglBayar = $monthStart->copy()->day($day)->toDateString();
+                    $noKwitansi = "KW/{$cabang->kode}/{$tahun}/".str_pad((string) $bulan, 2, '0', STR_PAD_LEFT).'/'.str_pad((string) $kwCounter, 4, '0', STR_PAD_LEFT);
+                    $totalSppMasuk += $nominal;
+                    $kwCounter++;
+                }
+
+                $exists = PembayaranSpp::where('siswa_id', $siswa->id)
+                    ->where('bulan', $bulan)
+                    ->where('tahun', $tahun)
+                    ->exists();
+
+                if (! $exists) {
+                    PembayaranSpp::create([
+                        'siswa_id' => $siswa->id,
+                        'cabang_id' => $cabang->id,
+                        'bulan' => $bulan,
+                        'tahun' => $tahun,
+                        'nominal' => $nominal,
+                        'status' => $isPaid ? 'lunas' : 'belum_bayar',
+                        'nama_pembayar' => $isPaid ? $siswa->nama_ibu : null,
+                        'tanggal_bayar' => $tglBayar,
+                        'no_kwitansi' => $noKwitansi,
+                        'kwitansi_url' => 'sim-dummy',
+                        'dikirim_at' => $isPaid ? Carbon::parse($tglBayar.' 15:00:00') : null,
+                    ]);
+                }
+            }
+
+            $midDate = $monthStart->copy()->day(min(15, $monthEnd->day))->toDateString();
+            $lateDate = $monthStart->copy()->day(min(25, $monthEnd->day))->toDateString();
+
+            if ($totalSppMasuk > 0) {
+                $kasRows = [
+                    ['tipe' => 'masuk', 'kategori' => 'SPP', 'nominal' => $totalSppMasuk, 'keterangan' => "Pelunasan SPP {$cabang->nama} ({$namaBulan})", 'tanggal' => $midDate],
+                    ['tipe' => 'masuk', 'kategori' => 'Pendaftaran', 'nominal' => 500000.0, 'keterangan' => "Biaya Pendaftaran Siswa Baru {$cabang->nama} ({$namaBulan})", 'tanggal' => $midDate],
+                    ['tipe' => 'keluar', 'kategori' => 'Honor Guru', 'nominal' => 4500000.0, 'keterangan' => "Honor Mengajar Guru {$cabang->nama} ({$namaBulan})", 'tanggal' => $lateDate],
+                    ['tipe' => 'keluar', 'kategori' => 'Listrik & WiFi', 'nominal' => 650000.0, 'keterangan' => "Listrik & Internet {$cabang->nama} ({$namaBulan})", 'tanggal' => $midDate],
+                    ['tipe' => 'keluar', 'kategori' => 'Operasional', 'nominal' => 450000.0, 'keterangan' => "ATK & Modul Belajar {$cabang->nama} ({$namaBulan})", 'tanggal' => $lateDate],
+                ];
+
+                foreach ($kasRows as $kr) {
+                    Transaksi::create([
+                        'cabang_id' => $cabang->id,
+                        'tipe' => $kr['tipe'],
+                        'kategori' => $kr['kategori'],
+                        'nominal' => $kr['nominal'],
+                        'keterangan' => $kr['keterangan'],
+                        'tanggal' => $kr['tanggal'],
+                        'referensi_id' => 'sim-dummy',
+                    ]);
+                }
+            }
+
+            $cursor = $monthStart->copy();
+            $dayIndex = 0;
+            while ($cursor->lte($monthEnd)) {
+                if ($cursor->isWeekday()) {
+                    foreach ($gurus as $gIdx => $guru) {
+                        $tgl = $cursor->toDateString();
+                        if (Absensi::where('guru_id', $guru->id)->whereDate('tanggal', $tgl)->exists()) {
+                            continue;
+                        }
+                        $isInvalid = (($dayIndex + $gIdx + $mOffset) % 6 === 0);
+                        Absensi::create([
+                            'guru_id' => $guru->id,
+                            'user_id' => $guru->user_id,
+                            'cabang_id' => $cabang->id,
+                            'tanggal' => $tgl,
+                            'jam_datang' => $isInvalid ? $cursor->copy()->setTime(18, 12, 0) : $cursor->copy()->setTime(17, 50, 0),
+                            'jam_pulang' => $isInvalid ? $cursor->copy()->setTime(19, 45, 0) : $cursor->copy()->setTime(20, 5, 0),
+                            'status_validasi' => $isInvalid ? 'tidak_valid' : 'valid',
+                            'is_manual_override' => false,
+                            'keterangan' => 'Simulasi Presensi Harian',
+                        ]);
+                    }
+                    $dayIndex++;
+                }
+                $cursor->addDay();
+            }
+        }
     }
 
     /**
@@ -480,8 +660,12 @@ class DummySimulationSeeder extends Seeder
     public static function clear(): array
     {
         return DB::transaction(function (): array {
-            $simCabangIds = Cabang::where('id', 'like', self::CABANG_PREFIX.'%')->pluck('id');
-            $simGuruIds = Guru::where('id', 'like', self::GURU_PREFIX.'%')->pluck('id');
+            $simCabangIds = Cabang::where('id', 'like', self::CABANG_PREFIX.'%')
+                ->orWhereIn('kode', ['CAB-PRB', 'CAB-PNK-SIM', 'CAB-BLB', 'CAB-JVR', 'CAB-WTG', 'CAB-KRP', 'CAB-GDG', 'CAB-SBY', 'CAB-MLG', 'CAB-GRS', 'CAB-SDA', 'CAB-MJK', 'SIM-SBY', 'SIM-MLG', 'SIM-GRS'])
+                ->pluck('id');
+            $simGuruIds = Guru::where('id', 'like', self::GURU_PREFIX.'%')
+                ->orWhere('email', 'like', '%'.self::EMAIL_DOMAIN)
+                ->pluck('id');
             $simUserIds = User::whereIn('cabang_id', $simCabangIds)
                 ->orWhere('email', 'like', '%'.self::EMAIL_DOMAIN)
                 ->pluck('id');
@@ -494,11 +678,16 @@ class DummySimulationSeeder extends Seeder
 
             $deletedAbsensi = Absensi::whereIn('cabang_id', $simCabangIds)
                 ->orWhereIn('guru_id', $simGuruIds)
+                ->orWhere('keterangan', 'Simulasi Presensi Harian')
                 ->delete();
 
-            $deletedSpp = PembayaranSpp::whereIn('cabang_id', $simCabangIds)->delete();
+            $deletedSpp = PembayaranSpp::whereIn('cabang_id', $simCabangIds)
+                ->orWhere('kwitansi_url', 'sim-dummy')
+                ->delete();
 
-            $deletedTransaksi = Transaksi::whereIn('cabang_id', $simCabangIds)->delete();
+            $deletedTransaksi = Transaksi::whereIn('cabang_id', $simCabangIds)
+                ->orWhere('referensi_id', 'sim-dummy')
+                ->delete();
 
             $deletedJadwal = Jadwal::whereIn('cabang_id', $simCabangIds)
                 ->orWhereIn('guru_id', $simGuruIds)

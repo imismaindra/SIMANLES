@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PresensiService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -22,6 +23,12 @@ class Jadwal extends Model
         'jam_mulai',
         'jam_selesai',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => PresensiService::clearTargetCache());
+        static::deleted(fn () => PresensiService::clearTargetCache());
+    }
 
     public function guru(): BelongsTo
     {

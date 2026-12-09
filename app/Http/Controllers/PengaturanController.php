@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Cabang;
 use App\Models\Setting;
 use App\Models\TarifSpp;
+use App\Models\User;
 use App\Services\AuditService;
 use App\Services\CabangContextService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class PengaturanController extends Controller
@@ -73,22 +76,46 @@ class PengaturanController extends Controller
             'nama' => 'required|string|max:150',
             'kode' => 'required|string|max:20|unique:cabang,kode',
             'alamat' => 'nullable|string',
+            'username' => 'required|string|max:100|regex:/^[a-zA-Z0-9._-]+$/|unique:users,email',
+            'password' => 'required|string|min:6',
+        ], [
+            'username.required' => 'Username login pimpinan cabang wajib diisi.',
+            'username.regex' => 'Username hanya boleh huruf, angka, titik, garis bawah, atau tanda hubung (tanpa spasi).',
+            'username.unique' => 'Username tersebut sudah digunakan akun lain.',
+            'password.required' => 'Password login wajib diisi.',
+            'password.min' => 'Password minimal 6 karakter.',
         ]);
 
-        $cabang = Cabang::create([
-            'id' => (string) Str::uuid(),
-            'nama' => $validated['nama'],
-            'kode' => strtoupper($validated['kode']),
-            'alamat' => $validated['alamat'] ?? '',
-            'status' => 'aktif',
-        ]);
+        $username = strtolower(trim($validated['username']));
+
+        $cabang = DB::transaction(function () use ($validated, $username): Cabang {
+            $cabang = Cabang::create([
+                'id' => (string) Str::uuid(),
+                'nama' => $validated['nama'],
+                'kode' => strtoupper($validated['kode']),
+                'alamat' => $validated['alamat'] ?? '',
+                'status' => 'aktif',
+            ]);
+
+            User::create([
+                'name' => 'Pimpinan '.$cabang->nama,
+                'email' => $username,
+                'password' => Hash::make($validated['password']),
+                'role' => 'cabang',
+                'cabang_id' => $cabang->id,
+                'no_pegawai' => $cabang->kode,
+                'is_active' => true,
+            ]);
+
+            return $cabang;
+        });
 
         AuditService::log(
             'Tambah Cabang Baru',
-            "Membuka cabang baru {$cabang->nama} (Kode: {$cabang->kode})."
+            "Membuka cabang baru {$cabang->nama} (Kode: {$cabang->kode}) dengan username login {$username}."
         );
 
-        return back()->with('success', "Cabang {$validated['nama']} berhasil ditambahkan.");
+        return back()->with('success', "Cabang {$validated['nama']} berhasil ditambahkan. Login pimpinan cabang: {$username}");
     }
 
     /**

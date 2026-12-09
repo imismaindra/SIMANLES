@@ -36,17 +36,19 @@ class GuruService
                 ]);
             }
 
-            // 2. Proteksi kuota maksimal 6 siswa aktif di seluruh cabang
-            $currentActiveCount = Siswa::where('guru_id', $guruId)
-                ->where('id', '!=', $siswaId)
-                ->where('status', 'aktif')
-                ->whereNull('deleted_at')
-                ->lockForUpdate()
-                ->pluck('id')
-                ->count();
+            // 2. Proteksi kuota maksimal 6 siswa aktif (dilewati untuk guru private)
+            if (! $guru->isPrivate()) {
+                $currentActiveCount = Siswa::where('guru_id', $guruId)
+                    ->where('id', '!=', $siswaId)
+                    ->where('status', 'aktif')
+                    ->whereNull('deleted_at')
+                    ->lockForUpdate()
+                    ->pluck('id')
+                    ->count();
 
-            if ($currentActiveCount >= 6) {
-                throw new Exception("Kapasitas guru {$guru->nama} telah penuh (Maksimal 6 siswa aktif).");
+                if ($currentActiveCount >= 6) {
+                    throw new Exception("Kapasitas guru {$guru->nama} telah penuh (Maksimal 6 siswa aktif).");
+                }
             }
 
             $siswa->update(['guru_id' => $guruId]);
@@ -124,9 +126,10 @@ class GuruService
         return DB::transaction(function () use ($cabangId) {
             // Ambil guru yang terafiliasi dengan cabang ini dan berstatus aktif
             $gurus = Guru::with('guruJenjang')
-                ->whereHas('cabang', function ($q) use ($cabangId) {
-                    $q->where('cabang.id', $cabangId);
-                })->where('is_active', true)->lockForUpdate()->get();
+                ->forCabang($cabangId)
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->get();
 
             // Peta sisa kuota tiap guru (1 query dengan row lock)
             $guruIds = $gurus->pluck('id')->all();
@@ -169,9 +172,10 @@ class GuruService
                 $group = $unassignedStudents->where('jenjang', $targetJenjang);
 
                 foreach ($group as $siswa) {
-                    // Cari guru yang memenuhi syarat dan kuotanya < 6, urutkan beban terendah
+                    // Cari guru yang memenuhi syarat dan kuotanya < 6 (guru private tanpa batas), urutkan beban terendah
                     $eligibleGurus = $gurus->filter(function ($g) use ($canTeach, $targetJenjang, $slots) {
-                        return in_array($targetJenjang, $canTeach[$g->id], true) && $slots[$g->id] < 6;
+                        return in_array($targetJenjang, $canTeach[$g->id], true)
+                            && ($g->isPrivate() || $slots[$g->id] < 6);
                     })->sortBy(function ($g) use ($slots) {
                         return $slots[$g->id];
                     });
@@ -201,6 +205,10 @@ class GuruService
                 Siswa::whereIn('id', $siswaIds)->update(['guru_id' => $targetGuruId]);
             }
 
+            if ($assignedCount > 0) {
+                CabangContextService::clearCache();
+            }
+
             return [
                 'assigned_count' => $assignedCount,
                 'unassigned_count' => $unassignedCount,
@@ -225,6 +233,7 @@ class GuruService
             $nip = $rawNip !== '' ? $rawNip : $this->generateUniqueNip();
             $kualifikasi = (array) ($data['kualifikasi'] ?? [$data['jenjang'] ?? 'SD']);
             $jenjangUtama = $data['jenjang'] ?? ($kualifikasi[0] ?? 'SD');
+            $tipeGuru = ($data['tipe_guru'] ?? 'reguler') === 'private' ? 'private' : 'reguler';
 
             // 1. Buat User akun guru
             $user = User::create([
@@ -248,6 +257,7 @@ class GuruService
                 'tanggal_lahir' => $tglLahir,
                 'alamat' => $data['alamat'] ?? '',
                 'jenjang' => $jenjangUtama,
+                'tipe_guru' => $tipeGuru,
                 'is_active' => true,
             ]);
 
@@ -276,6 +286,9 @@ class GuruService
                 ]);
             }
 
+            CabangContextService::clearCache();
+            PresensiService::clearTargetCache();
+
             return $guru;
         });
     }
@@ -293,16 +306,18 @@ class GuruService
             $normalizedEmail = $guru->email ? strtolower(trim($guru->email)) : null;
             $normalizedNip = $guru->no_pegawai ? strtolower(trim($guru->no_pegawai)) : null;
 
-            $user = User::query()
-                ->where(function ($q) use ($normalizedEmail, $normalizedNip) {
-                    if ($normalizedEmail) {
-                        $q->orWhereRaw('LOWER(email) = ?', [$normalizedEmail]);
-                    }
-                    if ($normalizedNip) {
-                        $q->orWhereRaw('LOWER(no_pegawai) = ?', [$normalizedNip]);
-                    }
-                })
-                ->first();
+            $user = ($normalizedEmail || $normalizedNip)
+                ? User::query()
+                    ->where(function ($q) use ($normalizedEmail, $normalizedNip) {
+                        if ($normalizedEmail) {
+                            $q->orWhere('email', $normalizedEmail);
+                        }
+                        if ($normalizedNip) {
+                            $q->orWhere('no_pegawai', $normalizedNip);
+                        }
+                    })
+                    ->first()
+                : null;
 
             $tglLahir = $this->normalizeTanggalLahir($guru->tanggal_lahir);
             $cabangId = $guru->cabang()->value('cabang.id');
@@ -377,7 +392,7 @@ class GuruService
     {
         do {
             $email = 'guru_'.mt_rand(1000, 99999).'@lespintar.id';
-        } while (User::whereRaw('LOWER(email) = ?', [$email])->exists() || Guru::whereRaw('LOWER(email) = ?', [$email])->exists());
+        } while (User::where('email', $email)->exists() || Guru::where('email', $email)->exists());
 
         return $email;
     }
@@ -419,6 +434,10 @@ class GuruService
                 $payload['jenjang'] = $data['jenjang'];
             }
 
+            if (isset($data['tipe_guru']) && in_array($data['tipe_guru'], ['reguler', 'private'], true)) {
+                $payload['tipe_guru'] = $data['tipe_guru'];
+            }
+
             $guru->update($payload);
 
             if ($guru->user) {
@@ -444,6 +463,8 @@ class GuruService
 
             if (! empty($data['cabang_id'])) {
                 $guru->cabang()->syncWithoutDetaching([$data['cabang_id']]);
+                CabangContextService::clearCache();
+                PresensiService::clearTargetCache();
             }
 
             return $guru;

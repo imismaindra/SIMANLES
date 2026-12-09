@@ -7,9 +7,19 @@ use App\Models\Transaksi;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 
 class CabangContextService
 {
+    private const SUMMARY_CACHE_KEY = 'simanles:cabang_context:summary';
+
+    private const SUMMARY_TTL_SECONDS = 60;
+
+    public static function clearCache(): void
+    {
+        Cache::forget(self::SUMMARY_CACHE_KEY);
+    }
+
     /**
      * Mengambil konteks cabang aktif, daftar seluruh cabang, dan role tampilan.
      *
@@ -48,12 +58,9 @@ class CabangContextService
             return $req->attributes->get($cacheAttrKey);
         }
 
-        $cabangs = Cabang::withCount([
-            'siswa' => fn ($q) => $q->where('status', 'aktif'),
-            'guru',
-        ])->get();
+        $daftarCabang = $this->getCachedDaftarCabang();
 
-        if ($cabangs->isEmpty()) {
+        if (empty($daftarCabang)) {
             $fallback = [
                 'id' => 'cab-ponokawan',
                 'kode' => 'CAB-PNK',
@@ -61,6 +68,7 @@ class CabangContextService
                 'alamat' => 'Jl. Raya Ponokawan No. 12, Krian, Sidoarjo',
                 'pimpinan' => 'Pimpinan Cabang Ponokawan',
                 'status' => 'aktif',
+                'qr_auto_rotate' => true,
                 'siswa_aktif' => 80,
                 'guru_aktif' => 12,
                 'kas_bersih' => 12550000,
@@ -78,61 +86,78 @@ class CabangContextService
             return $result;
         }
 
-        $matched = $cabangs->first(fn ($c) => $c->kode === $selectedCabangParam || $c->id === $selectedCabangParam)
-            ?? $cabangs->firstWhere('id', 'cab-ponokawan')
-            ?? $cabangs->first();
-
-        $cabangId = $matched->id;
-
-        $kasSums = Transaksi::query()
-            ->selectRaw('cabang_id, tipe, SUM(nominal) as total')
-            ->groupBy('cabang_id', 'tipe')
-            ->get();
-
-        $kasByCabang = [];
-        foreach ($kasSums as $row) {
-            $kasByCabang[$row->cabang_id][$row->tipe] = (float) $row->total;
-        }
-
-        $pimpinanByCabang = User::query()
-            ->where('role', 'cabang')
-            ->whereNotNull('cabang_id')
-            ->get(['id', 'name', 'cabang_id'])
-            ->keyBy('cabang_id');
-
-        $daftarCabang = $cabangs->map(function ($c) use ($kasByCabang, $pimpinanByCabang) {
-            $guruCount = (int) $c->guru_count;
-            $siswaCount = (int) $c->siswa_count;
-            $slotTotal = max(1, $guruCount * 6);
-            $utilisasi = round(($siswaCount / $slotTotal) * 100, 1);
-            $kasMasuk = $kasByCabang[$c->id]['masuk'] ?? 0.0;
-            $kasKeluar = $kasByCabang[$c->id]['keluar'] ?? 0.0;
-            $pimpinanUser = $pimpinanByCabang->get($c->id);
-
-            return [
-                'id' => $c->id,
-                'kode' => $c->kode,
-                'nama' => $c->nama,
-                'alamat' => $c->alamat,
-                'pimpinan' => $pimpinanUser ? $pimpinanUser->name : 'Pimpinan '.$c->nama,
-                'status' => $c->status,
-                'siswa_aktif' => $siswaCount,
-                'guru_aktif' => $guruCount,
-                'kas_bersih' => $kasMasuk - $kasKeluar,
-                'utilisasi_slot' => min(100.0, $utilisasi),
-            ];
-        })->values()->all();
-
-        $currentCabang = collect($daftarCabang)->firstWhere('id', $cabangId) ?? $daftarCabang[0];
+        $cabangCollection = collect($daftarCabang);
+        $currentCabang = $cabangCollection->first(fn (array $c): bool => $c['kode'] === $selectedCabangParam || $c['id'] === $selectedCabangParam)
+            ?? $cabangCollection->firstWhere('id', 'cab-ponokawan')
+            ?? $daftarCabang[0];
 
         $result = [
             'viewRole' => $viewRole,
             'daftarCabang' => $daftarCabang,
             'currentCabang' => $currentCabang,
-            'cabangId' => $cabangId,
+            'cabangId' => $currentCabang['id'],
         ];
         $req->attributes->set($cacheAttrKey, $result);
 
         return $result;
+    }
+
+    /**
+     * Ambil daftar ringkasan cabang dari cache agar halaman admin & polling tidak mengulang 3 query.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function getCachedDaftarCabang(): array
+    {
+        return Cache::remember(self::SUMMARY_CACHE_KEY, self::SUMMARY_TTL_SECONDS, function (): array {
+            $cabangs = Cabang::withCount([
+                'siswa' => fn ($q) => $q->where('status', 'aktif'),
+                'guru',
+            ])->get();
+
+            if ($cabangs->isEmpty()) {
+                return [];
+            }
+
+            $kasSums = Transaksi::query()
+                ->selectRaw('cabang_id, tipe, SUM(nominal) as total')
+                ->groupBy('cabang_id', 'tipe')
+                ->get();
+
+            $kasByCabang = [];
+            foreach ($kasSums as $row) {
+                $kasByCabang[$row->cabang_id][$row->tipe] = (float) $row->total;
+            }
+
+            $pimpinanByCabang = User::query()
+                ->where('role', 'cabang')
+                ->whereNotNull('cabang_id')
+                ->get(['id', 'name', 'cabang_id'])
+                ->keyBy('cabang_id');
+
+            return $cabangs->map(function ($c) use ($kasByCabang, $pimpinanByCabang): array {
+                $guruCount = (int) $c->guru_count;
+                $siswaCount = (int) $c->siswa_count;
+                $slotTotal = max(1, $guruCount * 6);
+                $utilisasi = round(($siswaCount / $slotTotal) * 100, 1);
+                $kasMasuk = $kasByCabang[$c->id]['masuk'] ?? 0.0;
+                $kasKeluar = $kasByCabang[$c->id]['keluar'] ?? 0.0;
+                $pimpinanUser = $pimpinanByCabang->get($c->id);
+
+                return [
+                    'id' => $c->id,
+                    'kode' => $c->kode,
+                    'nama' => $c->nama,
+                    'alamat' => $c->alamat,
+                    'pimpinan' => $pimpinanUser ? $pimpinanUser->name : 'Pimpinan '.$c->nama,
+                    'status' => $c->status,
+                    'qr_auto_rotate' => (bool) ($c->qr_auto_rotate ?? true),
+                    'siswa_aktif' => $siswaCount,
+                    'guru_aktif' => $guruCount,
+                    'kas_bersih' => $kasMasuk - $kasKeluar,
+                    'utilisasi_slot' => min(100.0, $utilisasi),
+                ];
+            })->values()->all();
+        });
     }
 }

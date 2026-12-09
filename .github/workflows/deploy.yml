@@ -2,7 +2,7 @@ name: CD — Deploy to cPanel (MySQL)
 
 on:
   push:
-    branches: ["deploy/mysql"]
+    branches: ["main"]
   workflow_dispatch:
 
 concurrency:
@@ -42,7 +42,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: mbstring, bcmath, pdo, pdo_mysql, pdo_sqlite, xml, zip, gd, intl, opcache
+          extensions: mbstring, bcmath, pdo, pdo_mysql, xml, zip, gd, intl, opcache
           coverage: none
           tools: composer:v2
 
