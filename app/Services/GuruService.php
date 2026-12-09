@@ -36,17 +36,19 @@ class GuruService
                 ]);
             }
 
-            // 2. Proteksi kuota maksimal 6 siswa aktif di seluruh cabang
-            $currentActiveCount = Siswa::where('guru_id', $guruId)
-                ->where('id', '!=', $siswaId)
-                ->where('status', 'aktif')
-                ->whereNull('deleted_at')
-                ->lockForUpdate()
-                ->pluck('id')
-                ->count();
+            // 2. Proteksi kuota maksimal 6 siswa aktif (dilewati untuk guru private)
+            if (! $guru->isPrivate()) {
+                $currentActiveCount = Siswa::where('guru_id', $guruId)
+                    ->where('id', '!=', $siswaId)
+                    ->where('status', 'aktif')
+                    ->whereNull('deleted_at')
+                    ->lockForUpdate()
+                    ->pluck('id')
+                    ->count();
 
-            if ($currentActiveCount >= 6) {
-                throw new Exception("Kapasitas guru {$guru->nama} telah penuh (Maksimal 6 siswa aktif).");
+                if ($currentActiveCount >= 6) {
+                    throw new Exception("Kapasitas guru {$guru->nama} telah penuh (Maksimal 6 siswa aktif).");
+                }
             }
 
             $siswa->update(['guru_id' => $guruId]);
@@ -169,9 +171,10 @@ class GuruService
                 $group = $unassignedStudents->where('jenjang', $targetJenjang);
 
                 foreach ($group as $siswa) {
-                    // Cari guru yang memenuhi syarat dan kuotanya < 6, urutkan beban terendah
+                    // Cari guru yang memenuhi syarat dan kuotanya < 6 (guru private tanpa batas), urutkan beban terendah
                     $eligibleGurus = $gurus->filter(function ($g) use ($canTeach, $targetJenjang, $slots) {
-                        return in_array($targetJenjang, $canTeach[$g->id], true) && $slots[$g->id] < 6;
+                        return in_array($targetJenjang, $canTeach[$g->id], true)
+                            && ($g->isPrivate() || $slots[$g->id] < 6);
                     })->sortBy(function ($g) use ($slots) {
                         return $slots[$g->id];
                     });
@@ -229,6 +232,7 @@ class GuruService
             $nip = $rawNip !== '' ? $rawNip : $this->generateUniqueNip();
             $kualifikasi = (array) ($data['kualifikasi'] ?? [$data['jenjang'] ?? 'SD']);
             $jenjangUtama = $data['jenjang'] ?? ($kualifikasi[0] ?? 'SD');
+            $tipeGuru = ($data['tipe_guru'] ?? 'reguler') === 'private' ? 'private' : 'reguler';
 
             // 1. Buat User akun guru
             $user = User::create([
@@ -252,6 +256,7 @@ class GuruService
                 'tanggal_lahir' => $tglLahir,
                 'alamat' => $data['alamat'] ?? '',
                 'jenjang' => $jenjangUtama,
+                'tipe_guru' => $tipeGuru,
                 'is_active' => true,
             ]);
 
@@ -424,6 +429,10 @@ class GuruService
 
             if (isset($data['jenjang'])) {
                 $payload['jenjang'] = $data['jenjang'];
+            }
+
+            if (isset($data['tipe_guru']) && in_array($data['tipe_guru'], ['reguler', 'private'], true)) {
+                $payload['tipe_guru'] = $data['tipe_guru'];
             }
 
             $guru->update($payload);

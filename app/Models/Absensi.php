@@ -26,6 +26,10 @@ class Absensi extends Model
         'alasan_validasi',
         'keterangan',
         'metode',
+        'lokasi_mulai',
+        'lokasi_terakhir',
+        'lokasi_selesai',
+        'lokasi_updated_at',
     ];
 
     protected function casts(): array
@@ -34,6 +38,7 @@ class Absensi extends Model
             'tanggal' => 'date',
             'jam_datang' => 'datetime',
             'jam_pulang' => 'datetime',
+            'lokasi_updated_at' => 'datetime',
             'is_manual_override' => 'boolean',
         ];
     }
@@ -50,6 +55,14 @@ class Absensi extends Model
 
         if (! $this->jam_datang) {
             return 'tidak_valid';
+        }
+
+        if ($this->metode === 'private_gps') {
+            if (! $this->jam_pulang) {
+                return 'sedang_mengajar';
+            }
+
+            return ! empty($this->lokasi_mulai) ? 'valid' : 'tidak_valid';
         }
 
         $jamDatang = $this->jam_datang->format('H:i:s');
@@ -83,6 +96,12 @@ class Absensi extends Model
 
         if (! $this->jam_datang) {
             return 'Belum melakukan check-in';
+        }
+
+        if ($this->metode === 'private_gps') {
+            return $this->jam_pulang
+                ? 'Selesai mengajar private (jam fleksibel & lokasi terekam)'
+                : 'Sedang mengajar sesi private (lokasi aktif)';
         }
 
         $jamDatang = $this->jam_datang->format('H:i');

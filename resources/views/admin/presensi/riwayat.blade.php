@@ -325,9 +325,12 @@
                             <!-- Center: Timeline & Duration -->
                             <div class="flex-1 min-w-0">
                                 @if(! $isGuru)
-                                    <div class="flex items-center gap-1.5 mb-1">
+                                    <div class="flex items-center gap-1.5 mb-1 flex-wrap">
                                         <span class="font-bold text-xs text-slate-900 truncate">{{ $abs->guru->nama ?? 'Guru' }}</span>
                                         <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold shrink-0">{{ $abs->cabang->nama ?? 'Cabang' }}</span>
+                                        @if($abs->metode === 'private_gps')
+                                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 border border-violet-200 font-bold shrink-0">Private GPS</span>
+                                        @endif
                                     </div>
                                 @endif
 
@@ -362,6 +365,31 @@
                                         <span class="text-[11px] text-slate-400">· {{ $abs->cabang->nama }}</span>
                                     @endif
                                 </div>
+
+                                @if($abs->metode === 'private_gps' && ($abs->lokasi_mulai || $abs->lokasi_terakhir || $abs->lokasi_selesai))
+                                    <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+                                        @if($abs->keterangan)
+                                            <span class="text-slate-600 italic">{{ $abs->keterangan }}</span>
+                                        @endif
+                                        @if($abs->lokasi_mulai)
+                                            <a href="https://maps.google.com/?q={{ urlencode($abs->lokasi_mulai) }}" target="_blank" rel="noopener"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 font-semibold transition-colors">
+                                                <span>Lokasi Mulai</span>
+                                            </a>
+                                        @endif
+                                        @if($abs->lokasi_selesai)
+                                            <a href="https://maps.google.com/?q={{ urlencode($abs->lokasi_selesai) }}" target="_blank" rel="noopener"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold transition-colors">
+                                                <span>Lokasi Selesai</span>
+                                            </a>
+                                        @elseif($abs->lokasi_terakhir && $abs->lokasi_terakhir !== $abs->lokasi_mulai)
+                                            <a href="https://maps.google.com/?q={{ urlencode($abs->lokasi_terakhir) }}" target="_blank" rel="noopener"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-semibold transition-colors">
+                                                <span>Lokasi Terakhir</span>
+                                            </a>
+                                        @endif
+                                    </div>
+                                @endif
 
                                 @if($abs->is_manual_override)
                                     <div class="text-[10.5px] text-blue-800 font-medium mt-1">

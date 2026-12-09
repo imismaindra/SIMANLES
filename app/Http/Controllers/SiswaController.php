@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\TemplateExcelExport;
 use App\Imports\SiswaImport;
 use App\Models\Cabang;
 use App\Models\Guru;
@@ -15,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SiswaController extends Controller
 {
@@ -279,5 +281,19 @@ class SiswaController extends Controller
         }
 
         return back()->with('success', 'Data siswa berhasil dihapus.');
+    }
+
+    /**
+     * Unduh template Excel (.xlsx) untuk import data siswa.
+     */
+    public function downloadTemplate(): BinaryFileResponse
+    {
+        return Excel::download(
+            new TemplateExcelExport(
+                ['nama', 'kelas', 'tempat_lahir', 'tanggal_lahir', 'alamat', 'nama_ibu', 'no_telp_ortu'],
+                [['Budi Santoso', 4, 'Sidoarjo', '2016-05-10', 'Jl. Melati No. 5, Sidoarjo', 'Ibu Siti Aminah', '081234567890']]
+            ),
+            'template-import-siswa.xlsx'
+        );
     }
 }

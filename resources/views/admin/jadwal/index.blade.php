@@ -148,14 +148,27 @@
                         <div class="flex items-center gap-3 min-w-0">
                             @php
                                 $cardFotoUrl = $guru?->foto_url ?? ($isGuru ? auth()->user()?->foto_url : null);
+                                $isPrivateGuru = $guru && $guru->isPrivate();
                             @endphp
                             @if($cardFotoUrl)
-                                <div class="relative overflow-hidden w-11 h-11 rounded-xl shrink-0 border border-slate-200 dark:border-slate-700 shadow-xs bg-slate-200 dark:bg-slate-800">
+                                <div class="relative overflow-hidden w-11 h-11 rounded-xl shrink-0 border {{ $isPrivateGuru ? 'border-violet-300 ring-2 ring-violet-200' : 'border-slate-200 dark:border-slate-700' }} shadow-xs bg-slate-200 dark:bg-slate-800">
                                     <div class="skeleton-shimmer absolute inset-0"></div>
                                     <img src="{{ $cardFotoUrl }}" alt="{{ $guru->nama ?? 'Guru Pengajar' }}" loading="lazy" decoding="async" class="w-full h-full object-cover relative z-10 opacity-0 transition-opacity duration-300" onload="this.classList.remove('opacity-0'); this.previousElementSibling?.remove();" onerror="this.parentElement.style.display='none'; this.parentElement.nextElementSibling?.classList.remove('hidden');">
                                 </div>
-                                <div class="hidden w-11 h-11 rounded-xl bg-blue-100 text-blue-900 font-bold text-base flex items-center justify-center shrink-0">
-                                    {{ strtoupper(substr($guru->nama ?? 'GU', 0, 2)) }}
+                                <div class="hidden w-11 h-11 rounded-xl {{ $isPrivateGuru ? 'bg-violet-100 text-violet-800 border border-violet-200' : 'bg-blue-100 text-blue-900' }} font-bold text-base flex items-center justify-center shrink-0">
+                                    @if($isPrivateGuru)
+                                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                            <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" />
+                                        </svg>
+                                    @else
+                                        {{ strtoupper(substr($guru->nama ?? 'GU', 0, 2)) }}
+                                    @endif
+                                </div>
+                            @elseif($isPrivateGuru)
+                                <div class="w-11 h-11 rounded-xl bg-violet-100 text-violet-800 border border-violet-200 flex items-center justify-center shrink-0" title="Guru Private">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                        <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" />
+                                    </svg>
                                 </div>
                             @else
                                 <div class="w-11 h-11 rounded-xl bg-blue-100 text-blue-900 font-bold text-base flex items-center justify-center shrink-0">
@@ -171,9 +184,18 @@
                         </div>
 
                         <!-- Status Badge (Tanpa Jam Sesi) -->
-                        <span class="text-xs font-bold px-2.5 py-1.5 rounded-xl shrink-0 {{ $muridList->count() >= 6 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200' }}">
-                            {{ $muridList->count() }}/6 Siswa
-                        </span>
+                        @if($isPrivateGuru)
+                            <span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl shrink-0 bg-violet-100 text-violet-800 border border-violet-200">
+                                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" />
+                                </svg>
+                                <span>Private</span>
+                            </span>
+                        @else
+                            <span class="text-xs font-bold px-2.5 py-1.5 rounded-xl shrink-0 {{ $muridList->count() >= 6 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200' }}">
+                                {{ $muridList->count() }}/6 Siswa
+                            </span>
+                        @endif
                     </div>
                     @endif
 
@@ -292,22 +314,25 @@
                         </div>
                     @else
                         @php
+                            $isPrivateGuru = $guru && $guru->isPrivate();
                             $assignedCount = $muridList->count();
-                            $isFull = $assignedCount >= 6;
+                            $isFull = ! $isPrivateGuru && $assignedCount >= 6;
                             $percent = round(($assignedCount / 6) * 100);
                         @endphp
 
-                        <!-- Kuota Progress Bar -->
-                        <div class="mt-3.5 space-y-1">
-                            <div class="flex justify-between text-xs">
-                                <span class="text-slate-500 font-medium">Beban Bimbingan:</span>
-                                <span class="font-bold {{ $isFull ? 'text-emerald-700' : 'text-amber-800' }} num-tabular">{{ $assignedCount }} / 6 Siswa</span>
+                        @if(! $isPrivateGuru)
+                            <!-- Kuota Progress Bar -->
+                            <div class="mt-3.5 space-y-1">
+                                <div class="flex justify-between text-xs">
+                                    <span class="text-slate-500 font-medium">Beban Bimbingan:</span>
+                                    <span class="font-bold {{ $isFull ? 'text-emerald-700' : 'text-amber-800' }} num-tabular">{{ $assignedCount }} / 6 Siswa</span>
+                                </div>
+                                <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                                    <div class="h-full rounded-full transition-all {{ $isFull ? 'bg-emerald-500' : 'bg-amber-500' }}"
+                                        style="width: {{ $percent }}%"></div>
+                                </div>
                             </div>
-                            <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                                <div class="h-full rounded-full transition-all {{ $isFull ? 'bg-emerald-500' : 'bg-amber-500' }}"
-                                    style="width: {{ $percent }}%"></div>
-                            </div>
-                        </div>
+                        @endif
 
                         <!-- Trigger Popup Modal List Siswa -->
                         <button type="button" 

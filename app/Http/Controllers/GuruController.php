@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\TemplateExcelExport;
 use App\Imports\GuruImport;
 use App\Models\Guru;
 use App\Models\Siswa;
@@ -15,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class GuruController extends Controller
 {
@@ -191,6 +193,7 @@ class GuruController extends Controller
             'tanggal_lahir' => 'nullable|date',
             'alamat' => 'nullable|string',
             'jenjang' => 'nullable|in:TK,SD,SMP,SMA_SMK',
+            'tipe_guru' => 'nullable|in:reguler,private',
             'kualifikasi' => 'nullable|array',
             'kualifikasi.*' => 'in:TK,SD,SMP,SMA_SMK',
             'cabang_id' => 'required|string|exists:cabang,id',
@@ -224,6 +227,7 @@ class GuruController extends Controller
             'no_telp' => 'nullable|string|regex:/^[0-9]+$/|max:30',
             'alamat' => 'nullable|string',
             'jenjang' => 'nullable|in:TK,SD,SMP,SMA_SMK',
+            'tipe_guru' => 'nullable|in:reguler,private',
             'kualifikasi' => 'nullable|array',
             'kualifikasi.*' => 'in:TK,SD,SMP,SMA_SMK',
             'cabang_id' => 'nullable|string|exists:cabang,id',
@@ -317,5 +321,19 @@ class GuruController extends Controller
         );
 
         return back()->with('success', "Password akun {$guru->nama} berhasil direset ke tanggal lahir ({$defaultPassword}).");
+    }
+
+    /**
+     * Unduh template Excel (.xlsx) untuk import data guru.
+     */
+    public function downloadTemplate(): BinaryFileResponse
+    {
+        return Excel::download(
+            new TemplateExcelExport(
+                ['nama', 'no_pegawai', 'no_telp', 'tanggal_lahir', 'alamat', 'kualifikasi', 'tipe_guru'],
+                [['Rina Novitasari, S.Pd.', 'NIP-3105', '081234567890', '1995-05-15', 'Jl. Mawar No. 10, Sidoarjo', 'SD,SMP', 'reguler']]
+            ),
+            'template-import-guru.xlsx'
+        );
     }
 }

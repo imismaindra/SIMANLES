@@ -163,6 +163,9 @@ class PresensiController extends Controller
 
         // Ambil riwayat presensi mandiri guru yang sedang login (UC-08 / UC-09)
         $riwayatPresensi = collect();
+        $activePrivateSession = null;
+        $privateStudents = collect();
+
         if ($loggedGuru) {
             $riwayatPresensi = Absensi::with('cabang')
                 ->where('guru_id', $loggedGuru->id)
@@ -170,11 +173,33 @@ class PresensiController extends Controller
                 ->orderBy('jam_datang', 'desc')
                 ->take(15)
                 ->get();
+
+            if ($loggedGuru->isPrivate()) {
+                $activePrivateSession = Absensi::where('guru_id', $loggedGuru->id)
+                    ->where('metode', 'private_gps')
+                    ->whereNull('jam_pulang')
+                    ->latest('jam_datang')
+                    ->first();
+
+                $privateStudents = $loggedGuru->siswa()
+                    ->where('status', 'aktif')
+                    ->orderBy('nama', 'asc')
+                    ->get(['id', 'nama', 'jenjang', 'kelas']);
+            }
         }
 
         $currentCabang = $context['currentCabang'];
 
-        return view('admin.presensi.scan', compact('token', 'guruList', 'currentCabang', 'context', 'loggedGuru', 'riwayatPresensi'));
+        return view('admin.presensi.scan', compact(
+            'token',
+            'guruList',
+            'currentCabang',
+            'context',
+            'loggedGuru',
+            'riwayatPresensi',
+            'activePrivateSession',
+            'privateStudents'
+        ));
     }
 
     /**
@@ -223,6 +248,9 @@ class PresensiController extends Controller
                 'keterangan_validitas' => $item->keterangan_validitas,
                 'raw_status' => $item->status ?? 'hadir',
                 'metode' => $item->metode ?? 'qr',
+                'lokasi_mulai' => $item->lokasi_mulai,
+                'lokasi_terakhir' => $item->lokasi_terakhir,
+                'lokasi_selesai' => $item->lokasi_selesai,
                 'keterangan' => $item->keterangan,
             ];
         });
@@ -559,6 +587,169 @@ class PresensiController extends Controller
             'isGuru',
             'loggedGuru'
         ));
+    }
+
+    /**
+     * Mulai sesi mengajar Guru Private (wajib mengaktifkan lokasi GPS).
+     */
+    public function privateMulai(Request $request, CabangContextService $contextService): JsonResponse
+    {
+        $validated = $request->validate([
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'keterangan' => 'nullable|string|max:255',
+        ], [
+            'latitude.required' => 'Lokasi GPS wajib diaktifkan untuk mulai mengajar.',
+            'longitude.required' => 'Lokasi GPS wajib diaktifkan untuk mulai mengajar.',
+        ]);
+
+        $loggedGuru = Auth::user()?->resolveGuru();
+        if (! $loggedGuru || ! $loggedGuru->isPrivate()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Fitur ini khusus untuk akun Guru Private.',
+            ], 403);
+        }
+
+        $openSession = Absensi::where('guru_id', $loggedGuru->id)
+            ->where('metode', 'private_gps')
+            ->whereNull('jam_pulang')
+            ->first();
+
+        if ($openSession) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda masih memiliki sesi mengajar aktif yang belum diselesaikan.',
+            ], 422);
+        }
+
+        $coords = round((float) $validated['latitude'], 6).','.round((float) $validated['longitude'], 6);
+        $now = Carbon::now();
+        $cabangId = $loggedGuru->cabang()->value('cabang.id')
+            ?? $contextService->getContext($request)['cabangId'];
+
+        $absensi = Absensi::create([
+            'guru_id' => $loggedGuru->id,
+            'user_id' => Auth::id(),
+            'cabang_id' => $cabangId,
+            'tanggal' => $now->toDateString(),
+            'jam_datang' => $now,
+            'status' => 'hadir',
+            'status_validasi' => 'valid',
+            'metode' => 'private_gps',
+            'lokasi_mulai' => $coords,
+            'lokasi_terakhir' => $coords,
+            'lokasi_updated_at' => $now,
+            'keterangan' => $validated['keterangan'] ?: 'Sesi Mengajar Private',
+        ]);
+
+        PresensiService::clearTargetCache();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Sesi mengajar dimulai. Lokasi GPS mulai direkam.',
+            'data' => [
+                'id' => $absensi->id,
+                'jam_datang' => $absensi->jam_datang->format('H:i:s'),
+                'lokasi_mulai' => $coords,
+                'keterangan' => $absensi->keterangan,
+            ],
+        ]);
+    }
+
+    /**
+     * Rekam pembaruan lokasi berkala selama Guru Private sedang mengajar.
+     */
+    public function privateLokasi(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'absensi_id' => 'required|string|exists:absensi,id',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+        ]);
+
+        $loggedGuru = Auth::user()?->resolveGuru();
+        if (! $loggedGuru) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
+        }
+
+        $absensi = Absensi::where('id', $validated['absensi_id'])
+            ->where('guru_id', $loggedGuru->id)
+            ->where('metode', 'private_gps')
+            ->whereNull('jam_pulang')
+            ->first();
+
+        if (! $absensi) {
+            return response()->json(['success' => false, 'message' => 'Sesi aktif tidak ditemukan.'], 404);
+        }
+
+        $coords = round((float) $validated['latitude'], 6).','.round((float) $validated['longitude'], 6);
+        $now = Carbon::now();
+
+        $absensi->update([
+            'lokasi_terakhir' => $coords,
+            'lokasi_updated_at' => $now,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'lokasi_terakhir' => $coords,
+            'updated_at' => $now->format('H:i:s'),
+        ]);
+    }
+
+    /**
+     * Selesaikan sesi mengajar Guru Private dan rekam lokasi akhir.
+     */
+    public function privateSelesai(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'absensi_id' => 'required|string|exists:absensi,id',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'keterangan' => 'nullable|string|max:255',
+        ], [
+            'latitude.required' => 'Lokasi GPS wajib aktif untuk menyelesaikan sesi mengajar.',
+            'longitude.required' => 'Lokasi GPS wajib aktif untuk menyelesaikan sesi mengajar.',
+        ]);
+
+        $loggedGuru = Auth::user()?->resolveGuru();
+        if (! $loggedGuru) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
+        }
+
+        $absensi = Absensi::where('id', $validated['absensi_id'])
+            ->where('guru_id', $loggedGuru->id)
+            ->where('metode', 'private_gps')
+            ->whereNull('jam_pulang')
+            ->first();
+
+        if (! $absensi) {
+            return response()->json(['success' => false, 'message' => 'Sesi mengajar aktif tidak ditemukan.'], 404);
+        }
+
+        $coords = round((float) $validated['latitude'], 6).','.round((float) $validated['longitude'], 6);
+        $now = Carbon::now();
+
+        $absensi->update([
+            'jam_pulang' => $now,
+            'lokasi_selesai' => $coords,
+            'lokasi_terakhir' => $coords,
+            'lokasi_updated_at' => $now,
+            'keterangan' => ! empty($validated['keterangan']) ? $validated['keterangan'] : $absensi->keterangan,
+        ]);
+
+        PresensiService::clearTargetCache();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Sesi mengajar selesai. Lokasi dan durasi telah direkam.',
+            'data' => [
+                'jam_pulang' => $now->format('H:i:s'),
+                'lokasi_selesai' => $coords,
+                'durasi_menit' => (int) $absensi->jam_datang->diffInMinutes($now),
+            ],
+        ]);
     }
 
     /**

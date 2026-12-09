@@ -49,6 +49,7 @@ Route::middleware(['auth', 'throttle:web'])->group(function () {
         Route::post('/daftar', [SiswaController::class, 'store'])->name('web.siswa.store');
         Route::put('/{id}', [SiswaController::class, 'update'])->name('web.siswa.update');
         Route::post('/import', [SiswaController::class, 'importExcel'])->name('web.siswa.import');
+        Route::get('/template-import', [SiswaController::class, 'downloadTemplate'])->name('web.siswa.template');
         Route::post('/kenaikan-kelas', [SiswaController::class, 'kenaikanKelas'])->name('web.siswa.kenaikan-kelas');
         Route::patch('/{id}/status', [SiswaController::class, 'updateStatus'])->name('web.siswa.status');
         Route::delete('/{id}', [SiswaController::class, 'destroy'])->name('web.siswa.destroy');
@@ -62,6 +63,7 @@ Route::middleware(['auth', 'throttle:web'])->group(function () {
         Route::post('/{id}/reset-password', [GuruController::class, 'resetPassword'])->name('web.guru.reset-password');
         Route::delete('/{id}', [GuruController::class, 'destroy'])->name('web.guru.destroy');
         Route::post('/import', [GuruController::class, 'importExcel'])->name('web.guru.import');
+        Route::get('/template-import', [GuruController::class, 'downloadTemplate'])->name('web.guru.template');
         Route::post('/assign', [GuruController::class, 'assign'])->name('web.guru.assign');
         Route::post('/unassign/{siswaId}', [GuruController::class, 'unassign'])->name('web.guru.unassign');
         Route::post('/batch-assign', [GuruController::class, 'batchAssign'])->name('web.guru.batch-assign');
@@ -87,11 +89,14 @@ Route::middleware(['auth', 'throttle:web'])->group(function () {
     // 5. Presensi Guru & Layar QR (Akses: Guru, Cabang, Pusat)
     Route::prefix('presensi')->group(function () {
         Route::get('/', [PresensiController::class, 'index'])->name('presensi.index')->middleware('role:pusat,cabang,guru');
-        Route::get('/riwayat', [PresensiController::class, 'riwayat'])->name('presensi.riwayat')->middleware('role:pusat,cabang');
+        Route::get('/riwayat', [PresensiController::class, 'riwayat'])->name('presensi.riwayat')->middleware('role:pusat,cabang,guru');
         Route::get('/live-data', [PresensiController::class, 'liveData'])->name('web.presensi.live-data')->middleware('role:pusat,cabang');
         Route::get('/scan', [PresensiController::class, 'scannerPage'])->name('presensi.scanner')->middleware('role:pusat,cabang,guru');
         Route::post('/qr', [PresensiController::class, 'generateQr'])->name('web.presensi.qr')->middleware('role:pusat,cabang');
         Route::post('/scan', [PresensiController::class, 'scanWeb'])->name('web.presensi.scan')->middleware('role:pusat,cabang,guru');
+        Route::post('/private/mulai', [PresensiController::class, 'privateMulai'])->name('web.presensi.private.mulai')->middleware('role:pusat,cabang,guru');
+        Route::post('/private/lokasi', [PresensiController::class, 'privateLokasi'])->name('web.presensi.private.lokasi')->middleware('role:pusat,cabang,guru');
+        Route::post('/private/selesai', [PresensiController::class, 'privateSelesai'])->name('web.presensi.private.selesai')->middleware('role:pusat,cabang,guru');
         Route::post('/manual', [PresensiController::class, 'storeManual'])->name('web.presensi.manual')->middleware('role:pusat,cabang');
         Route::post('/{id}/validasi', [PresensiController::class, 'updateValidasi'])->name('web.presensi.update-validasi')->middleware('role:pusat,cabang');
     });

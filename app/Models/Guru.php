@@ -27,6 +27,7 @@ class Guru extends Model
         'tanggal_lahir',
         'alamat',
         'jenjang',
+        'tipe_guru',
         'foto',
         'is_active',
     ];
@@ -62,6 +63,11 @@ class Guru extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function isPrivate(): bool
+    {
+        return ($this->tipe_guru ?? 'reguler') === 'private';
     }
 
     /**

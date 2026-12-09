@@ -108,6 +108,238 @@
         </div>
     </div>
 
+    @if($loggedGuru && $loggedGuru->isPrivate())
+    <!-- Panel Presensi Khusus Guru Private (Wajib Lokasi GPS Aktif) -->
+    <div id="private-gps-card" class="bg-white border border-violet-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-800 border border-violet-200 uppercase">Guru Private</span>
+                    <span id="private-gps-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $activePrivateSession ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200' }}">
+                        {{ $activePrivateSession ? 'Sedang Mengajar · Lokasi Aktif' : 'Siap Mengajar' }}
+                    </span>
+                </div>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900 mt-1.5">Presensi Mengajar Private (Wajib GPS)</h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    Tekan <strong>Mulai Mengajar</strong> dan izinkan akses lokasi. Lokasi akan terus direkam sampai Anda menekan <strong>Selesai Mengajar</strong>.
+                </p>
+            </div>
+        </div>
+
+        <div id="private-gps-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium"></div>
+
+        <div id="private-start-panel" class="{{ $activePrivateSession ? 'hidden' : '' }} space-y-3">
+            <div>
+                <label for="private-keterangan" class="block text-xs font-semibold text-slate-700 mb-1">Siswa / Materi Sesi (Opsional)</label>
+                <input type="text" id="private-keterangan" list="private-students-list"
+                    placeholder="Contoh: Mengajar Budi — Matematika"
+                    class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30">
+                <datalist id="private-students-list">
+                    @foreach($privateStudents as $ps)
+                        <option value="Mengajar {{ $ps->nama }} ({{ $ps->jenjang }})"></option>
+                    @endforeach
+                </datalist>
+            </div>
+            <button type="button" id="btn-private-mulai" onclick="startPrivateTeaching()"
+                class="w-full py-3 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs sm:text-sm shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span>Mulai Mengajar (Aktifkan Lokasi)</span>
+            </button>
+        </div>
+
+        <div id="private-active-panel" class="{{ $activePrivateSession ? '' : 'hidden' }} space-y-3">
+            <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1.5 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-emerald-900">Sesi Aktif Berjalan</span>
+                    <span id="private-active-start" class="font-mono font-bold text-emerald-800">
+                        Mulai: {{ $activePrivateSession?->jam_datang?->format('H:i:s') ?? '-' }} WIB
+                    </span>
+                </div>
+                <p id="private-active-ket" class="text-slate-700 font-medium">{{ $activePrivateSession?->keterangan ?? 'Sesi Mengajar Private' }}</p>
+                <p class="text-[11px] text-emerald-800 font-mono">
+                    Koordinat Terakhir: <span id="private-active-coords">{{ $activePrivateSession?->lokasi_terakhir ?? '-' }}</span>
+                </p>
+            </div>
+            <button type="button" id="btn-private-selesai" onclick="finishPrivateTeaching()"
+                class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                <span>Selesai Mengajar</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let activePrivateId = @json($activePrivateSession?->id);
+        let privateWatchId = null;
+        let privatePingInterval = null;
+        let latestCoords = null;
+
+        function showPrivateGpsError(msg) {
+            const box = document.getElementById('private-gps-error');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+        }
+
+        function clearPrivateGpsError() {
+            const box = document.getElementById('private-gps-error');
+            box.classList.add('hidden');
+        }
+
+        function requestCurrentGps() {
+            return new Promise((resolve, reject) => {
+                if (!navigator.geolocation) {
+                    reject(new Error('Browser Anda tidak mendukung fitur lokasi (GPS).'));
+                    return;
+                }
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+                    (err) => {
+                        if (err.code === 1) {
+                            reject(new Error('Izin lokasi ditolak. Wajib mengaktifkan lokasi (GPS) untuk mulai/selesai mengajar.'));
+                        } else {
+                            reject(new Error('Gagal mendapatkan lokasi GPS. Pastikan GPS perangkat aktif.'));
+                        }
+                    },
+                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                );
+            });
+        }
+
+        function startLocationTracking() {
+            if (!navigator.geolocation || !activePrivateId) return;
+            if (privateWatchId === null) {
+                privateWatchId = navigator.geolocation.watchPosition(
+                    (pos) => {
+                        latestCoords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+                        const el = document.getElementById('private-active-coords');
+                        if (el) el.textContent = latestCoords.latitude.toFixed(6) + ',' + latestCoords.longitude.toFixed(6);
+                    },
+                    () => {},
+                    { enableHighAccuracy: true, maximumAge: 10000 }
+                );
+            }
+            if (privatePingInterval === null) {
+                privatePingInterval = setInterval(async () => {
+                    if (!activePrivateId || !latestCoords) return;
+                    try {
+                        await fetch('{{ route('web.presensi.private.lokasi') }}', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                            },
+                            body: JSON.stringify({
+                                absensi_id: activePrivateId,
+                                latitude: latestCoords.latitude,
+                                longitude: latestCoords.longitude
+                            })
+                        });
+                    } catch (_) {}
+                }, 30000);
+            }
+        }
+
+        function stopLocationTracking() {
+            if (privateWatchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(privateWatchId);
+                privateWatchId = null;
+            }
+            if (privatePingInterval !== null) {
+                clearInterval(privatePingInterval);
+                privatePingInterval = null;
+            }
+        }
+
+        async function startPrivateTeaching() {
+            clearPrivateGpsError();
+            const btn = document.getElementById('btn-private-mulai');
+            btn.disabled = true;
+            try {
+                const coords = await requestCurrentGps();
+                latestCoords = coords;
+                const ket = document.getElementById('private-keterangan').value.trim();
+
+                const res = await fetch('{{ route('web.presensi.private.mulai') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    body: JSON.stringify({
+                        latitude: coords.latitude,
+                        longitude: coords.longitude,
+                        keterangan: ket
+                    })
+                });
+                const json = await res.json();
+                if (!res.ok || !json.success) {
+                    throw new Error(json.message || 'Gagal memulai sesi mengajar.');
+                }
+
+                activePrivateId = json.data.id;
+                document.getElementById('private-active-start').textContent = 'Mulai: ' + json.data.jam_datang + ' WIB';
+                document.getElementById('private-active-ket').textContent = json.data.keterangan;
+                document.getElementById('private-active-coords').textContent = json.data.lokasi_mulai;
+                document.getElementById('private-start-panel').classList.add('hidden');
+                document.getElementById('private-active-panel').classList.remove('hidden');
+                document.getElementById('private-gps-badge').textContent = 'Sedang Mengajar · Lokasi Aktif';
+                document.getElementById('private-gps-badge').className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
+                startLocationTracking();
+            } catch (e) {
+                showPrivateGpsError(e.message || 'Wajib mengaktifkan lokasi.');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function finishPrivateTeaching() {
+            clearPrivateGpsError();
+            if (!activePrivateId) return;
+            const btn = document.getElementById('btn-private-selesai');
+            btn.disabled = true;
+            try {
+                const coords = await requestCurrentGps();
+                const res = await fetch('{{ route('web.presensi.private.selesai') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    body: JSON.stringify({
+                        absensi_id: activePrivateId,
+                        latitude: coords.latitude,
+                        longitude: coords.longitude
+                    })
+                });
+                const json = await res.json();
+                if (!res.ok || !json.success) {
+                    throw new Error(json.message || 'Gagal menyelesaikan sesi mengajar.');
+                }
+
+                stopLocationTracking();
+                activePrivateId = null;
+                window.location.reload();
+            } catch (e) {
+                showPrivateGpsError(e.message || 'Gagal mengambil lokasi akhir.');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        if (activePrivateId) {
+            startLocationTracking();
+        }
+    </script>
+    @endif
+
     <!-- Quick Confirm Card jika ada Token via URL -->
     @if(!empty($token))
     <div id="quick-confirm-card" class="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 shadow-2xs space-y-3">

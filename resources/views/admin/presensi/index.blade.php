@@ -825,9 +825,19 @@
                 statusBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span> Sedang Mengajar</span>`;
             }
 
-            const metodeBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded ${abs.metode === 'manual' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">${escapeHtml((abs.metode || 'QR').toUpperCase())}</span>`;
+            const metodeBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded ${abs.metode === 'manual' ? 'bg-amber-100 text-amber-800' : (abs.metode === 'private_gps' ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-700')}">${escapeHtml((abs.metode === 'private_gps' ? 'PRIVATE GPS' : (abs.metode || 'QR')).toUpperCase())}</span>`;
 
             const ketHtml = abs.keterangan ? `<div class="text-[10px] text-amber-700 italic mt-0.5">${escapeHtml(abs.keterangan)}</div>` : '';
+            const gpsLinks = [];
+            if (abs.lokasi_mulai) {
+                gpsLinks.push(`<a href="https://maps.google.com/?q=${encodeURIComponent(abs.lokasi_mulai)}" target="_blank" rel="noopener" class="text-violet-700 hover:underline">Lokasi Mulai</a>`);
+            }
+            if (abs.lokasi_selesai) {
+                gpsLinks.push(`<a href="https://maps.google.com/?q=${encodeURIComponent(abs.lokasi_selesai)}" target="_blank" rel="noopener" class="text-emerald-700 hover:underline">Lokasi Selesai</a>`);
+            } else if (abs.lokasi_terakhir && abs.lokasi_terakhir !== abs.lokasi_mulai) {
+                gpsLinks.push(`<a href="https://maps.google.com/?q=${encodeURIComponent(abs.lokasi_terakhir)}" target="_blank" rel="noopener" class="text-blue-700 hover:underline">Lokasi Terakhir</a>`);
+            }
+            const gpsHtml = gpsLinks.length ? `<div class="text-[10px] font-semibold mt-0.5 flex items-center gap-2">${gpsLinks.join(' · ')}</div>` : '';
 
             html += `
                 <tr class="hover:bg-slate-50/80 transition-colors">
@@ -836,6 +846,7 @@
                         <div class="font-bold text-slate-900">${escapeHtml(abs.guru_nama)}</div>
                         <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(abs.no_pegawai)}</div>
                         ${ketHtml}
+                        ${gpsHtml}
                     </td>
                     <td class="py-3 px-4">${datangHtml}</td>
                     <td class="py-3 px-4">${pulangHtml}</td>

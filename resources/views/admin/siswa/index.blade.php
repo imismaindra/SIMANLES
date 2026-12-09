@@ -365,8 +365,12 @@
                         class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600">
                         <option value="">-- Alokasikan Nanti --</option>
                         @foreach($daftarGuru as $g)
-                            <option value="{{ $g->id }}" {{ $g->siswa_count >= 6 ? 'disabled' : '' }}>
-                                {{ $g->nama }} ({{ $g->siswa_count }}/6 slot) {{ $g->siswa_count >= 6 ? '— PENUH' : '' }}
+                            <option value="{{ $g->id }}" {{ ($g->tipe_guru ?? 'reguler') !== 'private' && $g->siswa_count >= 6 ? 'disabled' : '' }}>
+                                @if(($g->tipe_guru ?? 'reguler') === 'private')
+                                    {{ $g->nama }} ({{ $g->siswa_count }} siswa · Private)
+                                @else
+                                    {{ $g->nama }} ({{ $g->siswa_count }}/6 slot) {{ $g->siswa_count >= 6 ? '— PENUH' : '' }}
+                                @endif
                             </option>
                         @endforeach
                     </select>
@@ -454,12 +458,21 @@
             @csrf
             <input type="hidden" name="cabang_id" value="{{ $currentCabang['id'] }}">
 
-            <div class="p-3 bg-blue-50/70 border border-blue-200/70 rounded-xl text-xs text-blue-900 space-y-1">
-                <p class="font-bold">Format Kolom Header Excel:</p>
+            <div class="p-3 bg-blue-50/70 border border-blue-200/70 rounded-xl text-xs text-blue-900 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="font-bold">Format Kolom Header Excel:</p>
+                    <a href="{{ route('web.siswa.template') }}"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-blue-100 text-blue-900 border border-blue-200 font-bold text-[11px] shadow-2xs transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span>Unduh Template</span>
+                    </a>
+                </div>
                 <p class="font-mono text-[11px] bg-white p-1.5 rounded border border-blue-200">
                     nama, kelas, tempat_lahir, tanggal_lahir, alamat, nama_ibu, no_telp_ortu
                 </p>
-                <p class="text-[11px] text-blue-800 mt-1">Jenjang ditentukan otomatis dari kelas (0=TK, 1-6=SD, 7-9=SMP, 10-12=SMA).</p>
+                <p class="text-[11px] text-blue-800">Jenjang ditentukan otomatis dari kelas (0=TK, 1-6=SD, 7-9=SMP, 10-12=SMA).</p>
             </div>
 
             <div>
