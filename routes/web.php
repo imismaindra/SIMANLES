@@ -81,6 +81,7 @@ Route::middleware(['auth', 'throttle:web'])->group(function () {
     Route::middleware('role:ortu')->prefix('ortu')->group(function () {
         Route::get('/', [OrtuPortalController::class, 'index'])->name('ortu.dashboard');
         Route::get('/riwayat', [OrtuPortalController::class, 'riwayat'])->name('ortu.riwayat');
+        Route::get('/pembayaran', [OrtuPortalController::class, 'pembayaran'])->name('ortu.pembayaran');
     });
 
     // 5. Presensi Guru & Layar QR (Akses: Guru, Cabang, Pusat)
@@ -114,6 +115,7 @@ Route::middleware(['auth', 'throttle:web'])->group(function () {
     // 7. Buku Kas Cabang (Pusat & Cabang)
     Route::middleware('role:pusat,cabang')->prefix('kas')->group(function () {
         Route::get('/', [KasController::class, 'index'])->name('kas.index');
+        Route::get('/laporan-pdf', [KasController::class, 'downloadPdf'])->name('web.kas.laporan-pdf');
         Route::post('/transaksi', [KasController::class, 'store'])->name('web.kas.store');
     });
 

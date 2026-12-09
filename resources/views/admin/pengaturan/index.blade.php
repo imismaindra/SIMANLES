@@ -63,10 +63,10 @@
                     @foreach($cabangs as $idx => $cb)
                         <tr class="hover:bg-slate-50/80 transition-colors">
                             <td class="py-3 px-4 text-center text-xs text-slate-400 num-tabular">{{ $idx + 1 }}</td>
-                            <td class="py-3 px-4">
-                                <div class="font-bold text-slate-900 flex items-center gap-2">
-                                    <span>{{ $cb->nama }}</span>
-                                    <span class="font-mono text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-700 font-bold">
+                            <td class="py-3 px-4 whitespace-nowrap">
+                                <div class="flex flex-col items-start gap-1">
+                                    <span class="font-bold text-slate-900">{{ $cb->nama }}</span>
+                                    <span class="font-mono text-[10px] bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded text-slate-700 font-bold">
                                         {{ $cb->kode }}
                                     </span>
                                 </div>

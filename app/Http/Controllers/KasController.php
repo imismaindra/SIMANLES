@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PembayaranSpp;
 use App\Models\Transaksi;
 use App\Services\CabangContextService;
 use App\Services\KasService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Symfony\Component\HttpFoundation\Response;
 
 class KasController extends Controller
 {
@@ -50,6 +53,16 @@ class KasController extends Controller
 
         // Rekapitulasi Laba Rugi periode ini
         $rekap = $service->getRekapLabaRugi($cabangId, $selectedBulan, $selectedTahun);
+
+        $rincianMasuk = $transaksiList->where('tipe', 'masuk')
+            ->groupBy('kategori')
+            ->map(fn ($items) => (float) $items->sum('nominal'))
+            ->all();
+
+        $rincianKeluar = $transaksiList->where('tipe', 'keluar')
+            ->groupBy('kategori')
+            ->map(fn ($items) => (float) $items->sum('nominal'))
+            ->all();
 
         // Kategori-kategori yang sudah ada di database untuk filter
         $kategoriList = Transaksi::where('cabang_id', $cabangId)
@@ -134,5 +147,85 @@ class KasController extends Controller
             'success' => true,
             'data' => $rekap,
         ]);
+    }
+
+    /**
+     * Unduh laporan keuangan bulanan (SPP siswa, kas masuk, pengeluaran & saldo) dalam format PDF.
+     */
+    public function downloadPdf(Request $request, CabangContextService $contextService, KasService $service): Response
+    {
+        $context = $contextService->getContext($request);
+        $cabangId = $context['cabangId'];
+        $this->assertCabangAccess($cabangId);
+
+        $selectedBulan = max(1, min(12, (int) $request->query('bulan', Carbon::now()->month)));
+        $selectedTahun = max(2020, min(2040, (int) $request->query('tahun', Carbon::now()->year)));
+
+        $periodStart = Carbon::create($selectedTahun, $selectedBulan, 1)->startOfMonth();
+        $nextPeriodStart = (clone $periodStart)->addMonth();
+
+        $transaksiList = Transaksi::where('cabang_id', $cabangId)
+            ->where('tanggal', '>=', $periodStart->toDateString())
+            ->where('tanggal', '<', $nextPeriodStart->toDateString())
+            ->orderBy('tanggal', 'asc')
+            ->orderBy('created_at', 'asc')
+            ->get();
+
+        $rekap = $service->getRekapLabaRugi($cabangId, $selectedBulan, $selectedTahun);
+
+        $rincianMasuk = $transaksiList->where('tipe', 'masuk')
+            ->groupBy('kategori')
+            ->map(fn ($items) => (float) $items->sum('nominal'))
+            ->all();
+
+        $rincianKeluar = $transaksiList->where('tipe', 'keluar')
+            ->groupBy('kategori')
+            ->map(fn ($items) => (float) $items->sum('nominal'))
+            ->all();
+
+        $sppList = PembayaranSpp::with('siswa:id,nama,jenjang,kelas')
+            ->where('cabang_id', $cabangId)
+            ->where('bulan', $selectedBulan)
+            ->where('tahun', $selectedTahun)
+            ->orderByRaw("CASE WHEN status = 'lunas' THEN 0 ELSE 1 END")
+            ->orderBy('tanggal_bayar', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $sppSummary = [
+            'total_tagihan' => $sppList->count(),
+            'lunas_count' => $sppList->where('status', 'lunas')->count(),
+            'belum_bayar_count' => $sppList->where('status', '!=', 'lunas')->count(),
+            'nominal_lunas' => (float) $sppList->where('status', 'lunas')->sum('nominal'),
+            'nominal_belum_bayar' => (float) $sppList->where('status', '!=', 'lunas')->sum('nominal'),
+            'nominal_total' => (float) $sppList->sum('nominal'),
+        ];
+
+        $namaBulanList = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+
+        $namaBulan = $namaBulanList[$selectedBulan] ?? (string) $selectedBulan;
+        $currentCabang = $context['currentCabang'];
+        $cabangSlug = preg_replace('/[^a-z0-9]+/i', '-', strtolower((string) ($currentCabang['nama'] ?? 'cabang')));
+        $filename = "laporan-keuangan-{$cabangSlug}-{$namaBulan}-{$selectedTahun}.pdf";
+
+        $pdf = Pdf::loadView('admin.kas.laporan-pdf', [
+            'currentCabang' => $currentCabang,
+            'namaBulan' => $namaBulan,
+            'selectedBulan' => $selectedBulan,
+            'selectedTahun' => $selectedTahun,
+            'rekap' => $rekap,
+            'rincianMasuk' => $rincianMasuk,
+            'rincianKeluar' => $rincianKeluar,
+            'transaksiList' => $transaksiList,
+            'sppList' => $sppList,
+            'sppSummary' => $sppSummary,
+            'printedAt' => Carbon::now()->locale('id')->translatedFormat('d F Y H:i'),
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download($filename);
     }
 }
